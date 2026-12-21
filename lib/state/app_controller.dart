@@ -721,15 +721,14 @@ class AppController extends ChangeNotifier {
         lastConnectedCoreVersion = result.coreVersion;
       }
 
-      // A live TUN interface is NOT proof of connectivity. Ask the API through
-      // the tunnel before we ever claim "connected" — otherwise the UI shows a
-      // green state while all traffic is still dropped.
+      // A live TUN interface is NOT proof of connectivity. Verify using an
+      // independent exit-IP/HTTP echo, not our own API: the API host is deliberately
+      // routed through the direct outbound and therefore cannot prove proxy traffic.
       vpnPhase = VpnConnectionPhase.verifying;
       notifyListeners();
 
-      final verified = await _verifyTunnelWithRetry(attempt);
       api.lastTunnelVerificationHint = null;
-      final exitChanged = verified && await api.verifyTunnelChangedExit();
+      final exitChanged = await _verifyTunnelTraffic(attempt);
       if (_isAttemptCancelled(attempt)) {
         // The user cancelled while we were probing: tear the tunnel down instead
         // of resurrecting a "connected" state they already dismissed.
@@ -746,6 +745,7 @@ class AppController extends ChangeNotifier {
             ? DateTime.fromMillisecondsSinceEpoch(result.connectedSinceMs!)
             : DateTime.now();
         errorMessage = null;
+        await nativeBridge.markVpnVerified(serverDisplayName);
         await _recordRecentServer(target.id);
       } else {
         // Fail honest AND fail closed: a tunnel that carries nothing must not keep
@@ -754,14 +754,14 @@ class AppController extends ChangeNotifier {
         // Either the probe never answered (dead tunnel) or it answered from the same
         // address as before connecting (traffic never left through the proxy).
         final hint = api.lastTunnelVerificationHint ?? result.coreLogHint ??
-            (verified ? 'EXIT_ADDRESS_UNCHANGED' : 'TUNNEL_PROBE_UNREACHABLE');
+            'TUNNEL_PROBE_UNREACHABLE';
         await nativeBridge.disconnectVpn();
         vpnFailedClosed = true;
         vpnPhase = VpnConnectionPhase.degraded;
         connectedSince = null;
         final base = isPersian
-            ? 'اتصال برقرار شد ولی ترافیکی عبور نمی‌کند؛ تونل بسته شد.'
-            : 'Tunnel started but no traffic flows through it; it was closed.';
+            ? 'اتصال VPN برقرار نشد؛ ترافیکی از تونل عبور نکرد و تونل بسته شد.'
+            : 'VPN could not connect: no traffic passed through the tunnel, so it was closed.';
         // Surface the core's own complaint (bad UUID, dead exit, TLS failure) rather
         // than a generic message, otherwise nobody can tell why it failed.
         errorMessage = hint.isEmpty ? base : '$base [$hint]';
@@ -777,22 +777,20 @@ class AppController extends ChangeNotifier {
   bool _isAttemptCancelled(int attempt) =>
       _cancelRequested || attempt != _vpnAttempt;
 
-  /// Probe the API through the live tunnel, a few times, to absorb route setup.
-  /// Stops early when the attempt is cancelled.
-  Future<bool> _verifyTunnelWithRetry([int? attempt]) async {
-    for (var i = 0; i < 4; i++) {
-      if (attempt != null && _isAttemptCancelled(attempt)) return false;
-      if (await api.verifyTunnelConnectivity()) return true;
-      if (attempt != null && _isAttemptCancelled(attempt)) return false;
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-    }
-    return false;
+  /// Verify through independent exit-IP/HTTP echoes. The first-party API is
+  /// pinned to the direct route and must never prove proxy traffic. ApiClient
+  /// already tries multiple independent echo services, so avoid repeating that
+  /// potentially slow sequence here. Stops if the attempt was cancelled.
+  Future<bool> _verifyTunnelTraffic([int? attempt]) async {
+    if (attempt != null && _isAttemptCancelled(attempt)) return false;
+    final verified = await api.verifyTunnelChangedExit();
+    return verified && (attempt == null || !_isAttemptCancelled(attempt));
   }
 
   /// Re-check an existing tunnel (called from the UI when the app resumes).
   Future<void> revalidateVpnConnection() async {
     if (vpnPhase != VpnConnectionPhase.connected) return;
-    if (await _verifyTunnelWithRetry()) return;
+    if (await _verifyTunnelTraffic()) return;
     await nativeBridge.disconnectVpn();
     vpnPhase = VpnConnectionPhase.degraded;
     connectedSince = null;

@@ -233,6 +233,21 @@ class NativeBridge {
     }
   }
 
+  /// Updates the persistent VPN notification only after Flutter's independent
+  /// traffic check succeeds. The foreground service remains responsible for
+  /// removing it on disconnect/failure.
+  Future<void> markVpnVerified(String serverName) async {
+    if (!_isAndroidNative) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'markVpnVerified',
+        {'serverName': serverName},
+      );
+    } catch (_) {
+      // Notification wording must never break a successfully verified tunnel.
+    }
+  }
+
   Future<VpnConnectResult> getVpnStatus() async {
     if (!_isAndroidNative) {
       return const VpnConnectResult(

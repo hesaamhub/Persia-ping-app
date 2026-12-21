@@ -230,6 +230,19 @@ class MainActivity : FlutterActivity() {
                         startService(intent)
                         result.success(mapOf("connected" to false, "state" to "disconnected"))
                     }
+                    "markVpnVerified" -> {
+                        if (PersiaVpnService.isRunning) {
+                            val intent = Intent(this, PersiaVpnService::class.java).apply {
+                                action = PersiaVpnService.ACTION_MARK_VERIFIED
+                                putExtra(
+                                    PersiaVpnService.EXTRA_SERVER_NAME,
+                                    call.argument<String>("serverName") ?: ""
+                                )
+                            }
+                            startService(intent)
+                        }
+                        result.success(null)
+                    }
                     "getVpnStatus" -> result.success(PersiaVpnService.currentSnapshot())
                     else -> result.notImplemented()
                 }

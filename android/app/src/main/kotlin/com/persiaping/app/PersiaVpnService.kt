@@ -55,6 +55,7 @@ class PersiaVpnService : VpnService(), PlatformInterface {
     companion object {
         const val ACTION_CONNECT = "com.persiaping.app.VPN_CONNECT"
         const val ACTION_DISCONNECT = "com.persiaping.app.VPN_DISCONNECT"
+        const val ACTION_MARK_VERIFIED = "com.persiaping.app.VPN_MARK_VERIFIED"
         const val EXTRA_SERVER_NAME = "server_name"
         const val EXTRA_CONFIG_JSON = "config_json"
 
@@ -145,6 +146,14 @@ class PersiaVpnService : VpnService(), PlatformInterface {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_MARK_VERIFIED -> {
+                if (isRunning && currentState == "connected") {
+                    val serverName = intent?.getStringExtra(EXTRA_SERVER_NAME)
+                        ?.takeIf { it.isNotBlank() } ?: currentServerName
+                    updateNotification("متصل به $serverName")
+                }
+                return START_NOT_STICKY
+            }
             ACTION_CONNECT -> {
                 val serverName = intent.getStringExtra(EXTRA_SERVER_NAME)?.takeIf { it.isNotBlank() }
                     ?: "Persia Ping"
@@ -222,7 +231,7 @@ class PersiaVpnService : VpnService(), PlatformInterface {
             boxService = startedService
             isRunning = true
             connectedSinceMs = System.currentTimeMillis()
-            updateNotification("متصل به $serverName")
+            updateNotification("در حال بررسی اتصال به $serverName…")
             emitState(state = "connected", errorCode = null, errorMessage = null)
         } catch (ex: VpnStartupException) {
             failClosed(code = ex.errorCode, message = ex.message ?: ex.errorCode)
@@ -405,6 +414,9 @@ class PersiaVpnService : VpnService(), PlatformInterface {
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
+        // Explicitly clear the status-bar entry as well; some Android skins can
+        // retain an ongoing notification briefly after stopForeground(REMOVE).
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
 
         if (emitDisconnected) {
             lastErrorCode = null
@@ -791,9 +803,10 @@ class PersiaVpnService : VpnService(), PlatformInterface {
         }
 
         return builder
-            .setContentTitle("Persia Ping")
+            .setContentTitle("Persia Ping VPN")
             .setContentText(statusText)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(contentIntent)
             .build()
