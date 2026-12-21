@@ -23,10 +23,6 @@ class SingboxConfigBuilder {
     final proxyNode = _deepCopyMap(node.singboxConfig);
     proxyNode['tag'] = proxyTag;
     final isEndpoint = node.singboxSection == 'endpoints';
-    // Resolve a domain-valued proxy server through the bootstrap resolver that
-    // uses the physical interface. Otherwise remote-dns itself detours through
-    // this not-yet-resolved proxy and creates a DNS bootstrap loop.
-    if (!isEndpoint) proxyNode['domain_resolver'] = 'bootstrap-dns';
     _sanitizeTls(proxyNode);
 
     final List<Map<String, dynamic>> outbounds = isEndpoint
@@ -59,6 +55,11 @@ class SingboxConfigBuilder {
             'address': '1.1.1.1',
             'detour': directTag,
           },
+        ],
+        // sing-box 1.11 resolves outbound server hostnames through DNS rules;
+        // keep bootstrap lookups direct to avoid a proxy DNS dependency loop.
+        'rules': [
+          {'outbound': 'any', 'server': 'bootstrap-dns'},
         ],
         'final': 'remote-dns',
         'strategy': 'prefer_ipv4',

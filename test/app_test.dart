@@ -404,7 +404,14 @@ void main() {
           (r['domain'] as List?)?.contains('api.example.com') == true),
       isTrue,
     );
-    expect((decoded['outbounds'] as List).first['domain_resolver'], 'bootstrap-dns');
+    expect((decoded['outbounds'] as List).first.containsKey('domain_resolver'), isFalse);
+    final dnsRules = (decoded['dns'] as Map)['rules'] as List;
+    expect(
+      dnsRules.any(
+        (r) => r is Map && r['outbound'] == 'any' && r['server'] == 'bootstrap-dns',
+      ),
+      isTrue,
+    );
     expect(rules.any((r) => r is Map && (r['domain_suffix'] as List?)?.contains('.ir') == true), isTrue);
   });
 
