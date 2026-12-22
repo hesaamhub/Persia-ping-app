@@ -753,8 +753,26 @@ class AppController extends ChangeNotifier {
         // killed from Android settings).
         // Either the probe never answered (dead tunnel) or it answered from the same
         // address as before connecting (traffic never left through the proxy).
-        final hint = api.lastTunnelVerificationHint ?? result.coreLogHint ??
-            'TUNNEL_PROBE_UNREACHABLE';
+        final outbound = target.singboxConfig;
+        final protocol = _diagnosticToken(outbound['type'], fallback: 'unknown');
+        final transportValue = outbound['transport'];
+        final transport = transportValue is Map
+            ? _diagnosticToken(transportValue['type'], fallback: 'tcp')
+            : 'tcp';
+        final tlsValue = outbound['tls'];
+        final tlsMap = tlsValue is Map ? tlsValue : const <String, dynamic>{};
+        final tlsMode = tlsMap['reality'] is Map
+            ? 'reality'
+            : tlsMap['enabled'] == true
+                ? 'tls'
+                : 'none';
+        final probeHint = api.lastTunnelVerificationHint;
+        final coreHint = _classifyCoreFailure(result.coreLogHint);
+        final hint = <String>[
+          'PROFILE_${protocol}_${transport}_$tlsMode'.toUpperCase(),
+          if (probeHint != null && probeHint.isNotEmpty) 'PROBE_$probeHint',
+          if (coreHint != null) coreHint,
+        ].join(' ');
         await nativeBridge.disconnectVpn();
         vpnFailedClosed = true;
         vpnPhase = VpnConnectionPhase.degraded;
@@ -762,8 +780,8 @@ class AppController extends ChangeNotifier {
         final base = isPersian
             ? 'اتصال VPN برقرار نشد؛ ترافیکی از تونل عبور نکرد و تونل بسته شد.'
             : 'VPN could not connect: no traffic passed through the tunnel, so it was closed.';
-        // Surface the core's own complaint (bad UUID, dead exit, TLS failure) rather
-        // than a generic message, otherwise nobody can tell why it failed.
+        // Show only non-secret profile metadata and coarse diagnostic categories;
+        // raw core logs may contain hostnames or subscription metadata.
         errorMessage = hint.isEmpty ? base : '$base [$hint]';
       }
     } else {
@@ -776,6 +794,34 @@ class AppController extends ChangeNotifier {
 
   bool _isAttemptCancelled(int attempt) =>
       _cancelRequested || attempt != _vpnAttempt;
+
+  String _diagnosticToken(dynamic value, {required String fallback}) {
+    final token = value?.toString().trim().toLowerCase() ?? '';
+    if (token.isEmpty || !RegExp(r'^[a-z0-9-]+$').hasMatch(token)) {
+      return fallback;
+    }
+    return token;
+  }
+
+  /// Expose only a coarse core-log category in the UI; never surface raw logs,
+  /// which can contain remote hostnames or other subscription metadata.
+  String? _classifyCoreFailure(String? rawHint) {
+    final hint = rawHint?.toLowerCase() ?? '';
+    if (hint.isEmpty) return null;
+    if (hint.contains('tls') ||
+        hint.contains('certificate') ||
+        hint.contains('handshake')) {
+      return 'CORE_TLS_FAILURE';
+    }
+    if (hint.contains('dns') || hint.contains('resolve')) return 'CORE_DNS_FAILURE';
+    if (hint.contains('timeout') || hint.contains('refused') || hint.contains('dial')) {
+      return 'CORE_CONNECT_FAILURE';
+    }
+    if (hint.contains('config') || hint.contains('decode') || hint.contains('unknown field')) {
+      return 'CORE_CONFIG_FAILURE';
+    }
+    return 'CORE_WARNING_PRESENT';
+  }
 
   /// Verify through independent exit-IP/HTTP echoes. The first-party API is
   /// pinned to the direct route and must never prove proxy traffic. ApiClient

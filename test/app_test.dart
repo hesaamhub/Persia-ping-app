@@ -562,6 +562,7 @@ void main() {
         connected: true,
         state: 'connected',
         coreVersion: '1.11.15',
+        coreLogHint: 'TLS handshake failed for test host',
       ),
     );
     final fakeApi = _FakeApiClient(
@@ -582,7 +583,8 @@ void main() {
     expect(fakeApi.tunnelProbes, greaterThan(0));
     expect(controller.vpnPhase, VpnConnectionPhase.degraded);
     expect(controller.connectedSince, isNull);
-    expect(controller.errorMessage, isNotNull);
+    expect(controller.errorMessage, contains('PROFILE_VLESS_TCP_NONE'));
+    expect(controller.errorMessage, contains('CORE_TLS_FAILURE'));
     expect(fakeNative.verifiedNotificationCalls, 0);
   });
 
