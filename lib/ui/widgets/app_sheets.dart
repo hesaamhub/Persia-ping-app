@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models.dart';
 import '../../state/app_controller.dart';
 import 'liquid_glass.dart';
+import 'persia_logo.dart';
 
 /// Shows a Liquid Glass modal bottom sheet with proper RTL/LTR directionality.
 Future<T?> showLiquidSheet<T>({
@@ -982,6 +983,39 @@ class _PaywallComparisonSheetState extends State<PaywallComparisonSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PaywallTrustItem extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+
+  const _PaywallTrustItem({
+    required this.icon,
+    required this.color,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? PersiaColors.mutedDark
+                : PersiaColors.mutedLight,
+          ),
+        ),
+      ],
     );
   }
 }
