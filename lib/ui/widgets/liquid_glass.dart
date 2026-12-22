@@ -384,6 +384,7 @@ class PrimaryPillButton extends StatelessWidget {
   final bool danger;
   final bool secondary;
   final IconData? icon;
+  final Widget? leading;
   final double height;
 
   const PrimaryPillButton({
@@ -394,6 +395,7 @@ class PrimaryPillButton extends StatelessWidget {
     this.danger = false,
     this.secondary = false,
     this.icon,
+    this.leading,
     this.height = 50,
   });
 
@@ -407,16 +409,18 @@ class PrimaryPillButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             color: isDark
                 ? Colors.white.withValues(alpha: 0.10)
-                : const Color(0xFFEFF4FC),
+                : const Color(0xFFF3F8FF),
             border: Border.all(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.18)
-                  : const Color(0xFFD4E1F2),
+                  : const Color(0xFFD7E5F8),
             ),
           )
         : BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
               colors: danger
                   ? const [
                       Color(0xFFE11D48),
@@ -424,9 +428,9 @@ class PrimaryPillButton extends StatelessWidget {
                       Color(0xFFFB7185),
                     ]
                   : const [
-                      PersiaColors.primaryBlue,
-                      PersiaColors.vibrantBlue,
-                      PersiaColors.skyAccent,
+                      Color(0xFF1465F0),
+                      Color(0xFF2182FF),
+                      Color(0xFF3CA5FF),
                     ],
             ),
             boxShadow: disabled
@@ -436,9 +440,9 @@ class PrimaryPillButton extends StatelessWidget {
                       color: (danger
                               ? PersiaColors.dangerRed
                               : PersiaColors.primaryBlue)
-                          .withValues(alpha: 0.34),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+                          .withValues(alpha: 0.32),
+                      blurRadius: 30,
+                      offset: const Offset(0, 14),
                     ),
                   ],
           );
@@ -476,7 +480,10 @@ class PrimaryPillButton extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          if (icon != null) ...[
+                          if (leading != null) ...[
+                            leading!,
+                            const SizedBox(width: 10),
+                          ] else if (icon != null) ...[
                             Icon(icon, size: 18, color: fgColor),
                             const SizedBox(width: 8),
                           ],
@@ -489,6 +496,7 @@ class PrimaryPillButton extends StatelessWidget {
                                 color: fgColor,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
                               ),
                             ),
                           ),

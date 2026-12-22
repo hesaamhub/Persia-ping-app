@@ -303,7 +303,7 @@ class _Step1PrismHero extends StatelessWidget {
         children: [
           // Luminous Prism Refractive Visual + Floating PersiaLogo
           SizedBox(
-            height: 300,
+            height: 388,
             width: double.infinity,
             child: Stack(
               alignment: Alignment.center,

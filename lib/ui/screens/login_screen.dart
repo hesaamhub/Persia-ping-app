@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/i18n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _codeCtrl = TextEditingController();
   Timer? _resendTimer;
   int _resendCooldown = 0;
+  int _flowStep = 0; // 0 welcome, 1 email, 2 verification code
 
   @override
   void dispose() {
@@ -52,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email.isEmpty) return;
     await widget.controller.requestEmailOtp(email);
     if (mounted && widget.controller.otpRequested) {
+      setState(() => _flowStep = 2);
       _startResendCooldown();
     }
   }
@@ -70,16 +73,16 @@ class _LoginScreenState extends State<LoginScreen> {
           body: AmbientBackdrop(
             child: SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 children: [
                   // Hero image and controls mirror the preview welcome composition.
                   SizedBox(
-                    height: 300,
+                    height: 342,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(30),
+                          borderRadius: BorderRadius.zero,
                           child: Image.asset(
                             'assets/images/login_earth_horizon.jpg',
                             fit: BoxFit.cover,
@@ -88,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius: BorderRadius.zero,
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
@@ -108,68 +111,61 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Row(
-                            children: [
-                              LiquidGlassOrb(
-                                size: 38,
-                                onTap: c.toggleTheme,
-                                child: Icon(
-                                  c.isDark
-                                      ? Icons.dark_mode_rounded
-                                      : Icons.light_mode_rounded,
-                                  size: 18,
-                                  color: isDark
-                                      ? PersiaColors.lightSky
-                                      : PersiaColors.primaryBlue,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              InkWell(
+                          top: 20,
+                          right: 20,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(99),
+                            onTap: c.toggleLanguage,
+                            child: Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
                                 borderRadius: BorderRadius.circular(99),
-                                onTap: c.toggleLanguage,
-                                child: Container(
-                                  height: 38,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.88),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(color: Colors.white),
-                                  ),
-                                  child: Text(
-                                    c.isPersian ? 'EN' : 'فا',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.25),
                                 ),
                               ),
-                            ],
+                              child: Text(
+                                c.isPersian ? 'EN' : 'فا',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
-                          top: 52,
+                          top: 74,
                           left: 0,
                           right: 0,
                           child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(26),
-                                color: Colors.white.withValues(alpha: 0.78),
-                                border: Border.all(color: Colors.white),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: PersiaColors.primaryBlue.withValues(alpha: 0.24),
-                                    blurRadius: 30,
-                                    offset: const Offset(0, 14),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(26),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(26),
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.28),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF061640).withValues(alpha: 0.48),
+                                        blurRadius: 44,
+                                        offset: const Offset(0, 20),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                  child: const PersiaLogo(size: 76),
+                                ),
                               ),
-                              child: const PersiaLogo(size: 70),
                             ),
                           ),
                         ),
@@ -275,59 +271,114 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 14),
                   ],
 
-                  // Main Auth Liquid Glass Card
+                  // Preview-matched welcome / email / verification card. Authentication
+                  // callbacks remain the real controller methods.
                   LiquidGlassCard(
-                    borderRadius: 28,
+                    borderRadius: 30,
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          s.loginTitle,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          s.loginSubtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: muted, height: 1.5),
-                        ),
-                        const SizedBox(height: 14),
-                        PrimaryPillButton(
-                          key: const Key('google_signin_btn'),
-                          label: s.continueWithGoogle,
-                          icon: Icons.login_rounded,
-                          loading: c.busy,
-                          onPressed: c.busy ? null : c.signInWithGoogle,
-                        ),
-                        if (c.remoteConfig.emailOtpEnabled) ...[
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              const Expanded(child: Divider()),
-                              Flexible(
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
-                                  child: Text(
-                                    s.orEmailOtp,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: muted,
-                                    ),
+                        if (_flowStep == 0) ...[
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: c.isPersian ? 'به ' : 'Welcome to ',
+                                ),
+                                TextSpan(
+                                  text: 'Persia Ping',
+                                  style: const TextStyle(
+                                    color: Color(0xFF1772FF),
                                   ),
                                 ),
+                                if (c.isPersian) const TextSpan(text: ' خوش آمدید'),
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 23,
+                              height: 1.28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.35,
+                              color: isDark ? PersiaColors.inkDark : PersiaColors.inkLight,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            c.isPersian
+                                ? 'با یک ورود ساده، اینترنت آزاد و پایدار روی تمام شبکه‌ها در دسترس شماست.'
+                                : 'One quick sign-in unlocks fast, resilient internet across every network.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12.5, color: muted, height: 1.55),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.verified_user_rounded, size: 14, color: Color(0xFF0E9368)),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  c.remoteConfig.showNoLogsClaim
+                                      ? (c.isPersian ? 'رمزگذاری سرتاسری · بدون ثبت گزارش فعالیت' : 'End-to-end encrypted · No activity logs')
+                                      : (c.isPersian ? 'اتصال امن و رمزگذاری‌شده Reality' : 'End-to-end encrypted Reality tunnel'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0E9368)),
+                                ),
                               ),
-                              const Expanded(child: Divider()),
                             ],
                           ),
+                          const SizedBox(height: 18),
+                          PrimaryPillButton(
+                            key: const Key('google_signin_btn'),
+                            label: c.isPersian ? 'ادامه با گوگل' : 'Continue with Google',
+                            leading: Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                              child: const Text('G', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1465F0))),
+                            ),
+                            loading: c.busy,
+                            onPressed: c.busy ? null : c.signInWithGoogle,
+                          ),
+                          if (c.remoteConfig.emailOtpEnabled) ...[
+                            const SizedBox(height: 10),
+                            PrimaryPillButton(
+                              key: const Key('email_signin_btn'),
+                              label: c.isPersian ? 'ورود با ایمیل' : 'Sign in with Email',
+                              icon: Icons.mail_outline_rounded,
+                              secondary: true,
+                              onPressed: c.busy
+                                  ? null
+                                  : () => setState(() {
+                                        _flowStep = 1;
+                                        c.clearMessages();
+                                      }),
+                            ),
+                          ],
                           const SizedBox(height: 16),
+                          Text(
+                            c.isPersian
+                                ? 'اگر حساب کاربری ندارید، با اولین ورود به‌صورت خودکار برای شما ساخته می‌شود.'
+                                : 'New here? Your account is created automatically on your first sign-in.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11, color: muted, height: 1.5),
+                          ),
+                        ] else if (_flowStep == 1) ...[
+                          Text(
+                            c.isPersian ? 'ورود با ایمیل' : 'Sign in with Email',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            c.isPersian ? 'کد تأیید را به ایمیل شما می‌فرستیم.' : 'We’ll send a secure sign-in code to your inbox.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12.5, color: muted),
+                          ),
+                          const SizedBox(height: 18),
                           TextField(
                             key: const Key('email_otp_input'),
                             controller: _emailCtrl,
@@ -340,70 +391,72 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          if (!c.otpRequested)
-                            PrimaryPillButton(
-                              key: const Key('request_otp_btn'),
-                              label: s.sendCode,
-                              secondary: true,
-                              loading: c.busy,
-                              onPressed: c.busy ? null : _sendOtp,
-                            )
-                          else ...[
-                            TextField(
-                              key: const Key('otp_code_input'),
-                              controller: _codeCtrl,
-                              keyboardType: TextInputType.number,
-                              textDirection: TextDirection.ltr,
-                              maxLength: 6,
-                              decoration: InputDecoration(
-                                labelText: s.otpCodeLabel,
-                                counterText: '',
-                                prefixIcon:
-                                    const Icon(Icons.pin_outlined),
+                          PrimaryPillButton(
+                            key: const Key('request_otp_btn'),
+                            label: s.sendCode,
+                            loading: c.busy,
+                            onPressed: c.busy ? null : _sendOtp,
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() => _flowStep = 0),
+                            child: Text(c.isPersian ? 'بازگشت' : 'Back'),
+                          ),
+                        ] else ...[
+                          Text(
+                            c.isPersian ? 'ایمیلتان را بررسی کنید' : 'Check your email',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            c.isPersian ? 'کد ۶ رقمی ارسال‌شده را وارد کنید.' : 'Enter the 6-digit code we sent you.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12.5, color: muted),
+                          ),
+                          const SizedBox(height: 18),
+                          TextField(
+                            key: const Key('otp_code_input'),
+                            controller: _codeCtrl,
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.center,
+                            maxLength: 6,
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 12),
+                            decoration: InputDecoration(
+                              labelText: s.otpCodeLabel,
+                              counterText: '',
+                              prefixIcon: const Icon(Icons.pin_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          PrimaryPillButton(
+                            key: const Key('verify_otp_btn'),
+                            label: s.verifyCode,
+                            loading: c.busy,
+                            onPressed: c.busy
+                                ? null
+                                : () => c.verifyEmailOtp(_emailCtrl.text, _codeCtrl.text),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              TextButton(
+                                key: const Key('request_otp_btn'),
+                                onPressed: c.busy || _resendCooldown > 0 ? null : _sendOtp,
+                                child: Text(_resendCooldown > 0 ? s.resendCodeIn(_resendCooldown) : s.resendCode),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            PrimaryPillButton(
-                              key: const Key('verify_otp_btn'),
-                              label: s.verifyCode,
-                              loading: c.busy,
-                              onPressed: c.busy
-                                  ? null
-                                  : () => c.verifyEmailOtp(
-                                        _emailCtrl.text,
-                                        _codeCtrl.text,
-                                      ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                TextButton(
-                                  key: const Key('request_otp_btn'),
-                                  onPressed: (c.busy || _resendCooldown > 0)
-                                      ? null
-                                      : _sendOtp,
-                                  child: Text(
-                                    _resendCooldown > 0
-                                        ? s.resendCodeIn(_resendCooldown)
-                                        : s.resendCode,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    _codeCtrl.clear();
-                                    c.otpRequested = false;
-                                    c.clearMessages();
-                                  },
-                                  child: Text(
-                                    s.changeEmailBtn,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                              TextButton(
+                                onPressed: () {
+                                  _codeCtrl.clear();
+                                  c.otpRequested = false;
+                                  c.clearMessages();
+                                  setState(() => _flowStep = 1);
+                                },
+                                child: Text(s.changeEmailBtn),
+                              ),
+                            ],
+                          ),
                         ],
                       ],
                     ),

@@ -26,7 +26,7 @@ class PersiaLogo extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _RibbonPMarkPainter(onLightSurface: true),
+          painter: _RibbonPMarkPainter(),
         ),
       );
     }
@@ -60,7 +60,7 @@ class PersiaLogo extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(size * 0.14),
         child: CustomPaint(
-          painter: _RibbonPMarkPainter(onLightSurface: true),
+          painter: _RibbonPMarkPainter(),
         ),
       ),
     );
@@ -68,77 +68,55 @@ class PersiaLogo extends StatelessWidget {
 }
 
 class _RibbonPMarkPainter extends CustomPainter {
-  final bool onLightSurface;
-  _RibbonPMarkPainter({required this.onLightSurface});
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
     final rect = Offset.zero & size;
 
-    // Slanted vertical sapphire stem
-    final stemPaint = Paint()
+    // Keep the Android mark path in lockstep with PersiaLogoMark in the web preview.
+    final ribbonPath = Path()
+      ..moveTo(w * 0.13, h * 0.77)
+      ..quadraticBezierTo(w * 0.11, h * 0.77, w * 0.125, h * 0.71)
+      ..lineTo(w * 0.215, h * 0.36)
+      ..quadraticBezierTo(w * 0.23, h * 0.30, w * 0.295, h * 0.30)
+      ..lineTo(w * 0.365, h * 0.30)
+      ..quadraticBezierTo(w * 0.435, h * 0.30, w * 0.455, h * 0.375)
+      ..lineTo(w * 0.478, h * 0.465)
+      ..quadraticBezierTo(w * 0.492, h * 0.515, w * 0.545, h * 0.515)
+      ..lineTo(w * 0.675, h * 0.515)
+      ..cubicTo(w * 0.735, h * 0.515, w * 0.765, h * 0.475, w * 0.765, h * 0.425)
+      ..cubicTo(w * 0.765, h * 0.375, w * 0.735, h * 0.34, w * 0.675, h * 0.34)
+      ..lineTo(w * 0.545, h * 0.34)
+      ..quadraticBezierTo(w * 0.505, h * 0.34, w * 0.49, h * 0.30)
+      ..lineTo(w * 0.46, h * 0.22)
+      ..quadraticBezierTo(w * 0.45, h * 0.195, w * 0.485, h * 0.195)
+      ..lineTo(w * 0.69, h * 0.195)
+      ..cubicTo(w * 0.84, h * 0.195, w * 0.905, h * 0.29, w * 0.905, h * 0.425)
+      ..cubicTo(w * 0.905, h * 0.565, w * 0.825, h * 0.66, w * 0.675, h * 0.66)
+      ..lineTo(w * 0.515, h * 0.66)
+      ..quadraticBezierTo(w * 0.42, h * 0.66, w * 0.395, h * 0.565)
+      ..lineTo(w * 0.375, h * 0.485)
+      ..quadraticBezierTo(w * 0.365, h * 0.445, w * 0.342, h * 0.445)
+      ..quadraticBezierTo(w * 0.322, h * 0.445, w * 0.312, h * 0.485)
+      ..lineTo(w * 0.255, h * 0.72)
+      ..quadraticBezierTo(w * 0.242, h * 0.77, w * 0.19, h * 0.77)
+      ..close();
+
+    final markPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0xFF0E47C5),
-          PersiaColors.primaryBlue,
-          PersiaColors.skyAccent,
+          Color(0xFF0D52DF),
+          Color(0xFF1F83FF),
+          Color(0xFF55B9FF),
         ],
       ).createShader(rect)
       ..style = PaintingStyle.fill;
-
-    final stemPath = Path()
-      ..moveTo(w * 0.26, h * 0.14)
-      ..lineTo(w * 0.45, h * 0.14)
-      ..lineTo(w * 0.36, h * 0.86)
-      ..lineTo(w * 0.17, h * 0.86)
-      ..close();
-    canvas.drawPath(stemPath, stemPaint);
-
-    // Sweeping ribbon loop of P
-    final loopPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          PersiaColors.vibrantBlue,
-          PersiaColors.skyAccent,
-          Color(0xFF60C3FF),
-        ],
-      ).createShader(rect)
-      ..style = PaintingStyle.fill;
-
-    final loopPath = Path()
-      ..moveTo(w * 0.36, h * 0.14)
-      ..lineTo(w * 0.62, h * 0.14)
-      ..cubicTo(w * 0.86, h * 0.14, w * 0.88, h * 0.57, w * 0.59, h * 0.57)
-      ..lineTo(w * 0.38, h * 0.57)
-      ..lineTo(w * 0.40, h * 0.41)
-      ..lineTo(w * 0.56, h * 0.41)
-      ..cubicTo(w * 0.67, h * 0.41, w * 0.68, h * 0.29, w * 0.57, h * 0.29)
-      ..lineTo(w * 0.34, h * 0.29)
-      ..close();
-    canvas.drawPath(loopPath, loopPaint);
-
-    // Specular sky highlight along top arc
-    final highlightPaint = Paint()
-      ..color = (onLightSurface ? Colors.white : const Color(0xFF93D5FF))
-          .withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.045
-      ..strokeCap = StrokeCap.round;
-
-    final arcPath = Path()
-      ..moveTo(w * 0.42, h * 0.20)
-      ..lineTo(w * 0.60, h * 0.20)
-      ..cubicTo(w * 0.72, h * 0.20, w * 0.76, h * 0.29, w * 0.74, h * 0.37);
-    canvas.drawPath(arcPath, highlightPaint);
+    canvas.drawPath(ribbonPath, markPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _RibbonPMarkPainter oldDelegate) =>
-      oldDelegate.onLightSurface != onLightSurface;
+  bool shouldRepaint(covariant _RibbonPMarkPainter oldDelegate) => false;
 }

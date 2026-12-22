@@ -88,7 +88,6 @@ class _FakeStorage extends AuthStorage {
 
 class _FakeApiClient extends ApiClient {
   final RemoteAppConfig configToReturn;
-  final bool healthOk;
   final bool tunnelVerified;
   final bool exitChanged;
   final bool controlPlaneProbeOk;
@@ -99,7 +98,6 @@ class _FakeApiClient extends ApiClient {
 
   _FakeApiClient({
     required this.configToReturn,
-    this.healthOk = true,
     this.tunnelVerified = true,
     this.exitChanged = true,
     this.controlPlaneProbeOk = true,
@@ -136,7 +134,7 @@ class _FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<bool> checkHealth() async => healthOk;
+  Future<bool> checkHealth() async => true;
 
   @override
   Future<bool> verifyTunnelConnectivity() async {
@@ -233,13 +231,6 @@ class _FakeNativeBridge extends NativeBridge {
     required String url,
     required Map<String, String> headers,
     String? body,
-  }) async =>
-      null;
-
-  @override
-  Future<NativeByteDownloadResponse?> httpDownloadBytes({
-    required String url,
-    required Map<String, String> headers,
   }) async =>
       null;
 
@@ -937,6 +928,10 @@ void main() {
     );
 
     expect(find.byKey(const Key('google_signin_btn')), findsOneWidget);
+    expect(find.byKey(const Key('email_otp_input')), findsNothing);
+    expect(find.byKey(const Key('email_signin_btn')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('email_signin_btn')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('email_otp_input')), findsOneWidget);
     expect(find.byKey(const Key('request_otp_btn')), findsOneWidget);
   });
