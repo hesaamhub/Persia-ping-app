@@ -105,7 +105,7 @@ class AnimatedRollingNumber extends StatelessWidget {
 }
 
 /// Crisp fade + subtle vertical slide route transition for secondary screens
-/// (Speed Test, Devices, About & Licenses) that respects reduced motion.
+/// (Devices, About & Licenses) that respects reduced motion.
 class GlassPageRoute<T> extends PageRouteBuilder<T> {
   GlassPageRoute({required WidgetBuilder builder})
       : super(

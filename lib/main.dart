@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'core/i18n/app_strings.dart';
+import 'core/theme/app_motion.dart';
 import 'core/theme/app_theme.dart';
 import 'state/app_controller.dart';
 import 'ui/screens/login_screen.dart';
@@ -96,27 +97,12 @@ class _PersiaPingAppState extends State<PersiaPingApp> {
 
   Widget _buildRoot() {
     if (!_controller.initialized) {
-      return const Scaffold(
-        backgroundColor: Colors.transparent,
-        body: AmbientBackdrop(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PersiaLogo(size: 76),
-                SizedBox(height: 20),
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: PersiaColors.primaryBlue,
-                  ),
-                ),
-              ],
-            ),
-          ),
+      return Theme(
+        data: PersiaTheme.buildTheme(
+          brightness: Brightness.light,
+          isPersian: _controller.isPersian,
         ),
+        child: const _BootSplash(),
       );
     }
 
@@ -166,6 +152,57 @@ class _PersiaPingAppState extends State<PersiaPingApp> {
     }
 
     return MainShell(controller: _controller);
+  }
+}
+
+class _BootSplash extends StatefulWidget {
+  const _BootSplash();
+
+  @override
+  State<_BootSplash> createState() => _BootSplashState();
+}
+
+class _BootSplashState extends State<_BootSplash>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (PersiaMotion.isReduced(context)) {
+      _rotation.stop();
+      _rotation.value = 0;
+    } else if (!_rotation.isAnimating) {
+      _rotation.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      key: const Key('boot_splash'),
+      backgroundColor: Colors.transparent,
+      body: AmbientBackdrop(
+        child: Center(
+          child: RotationTransition(
+            turns: _rotation,
+            child: const PersiaLogo(
+              key: Key('boot_splash_logo'),
+              size: 76,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

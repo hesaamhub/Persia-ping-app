@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,8 +22,8 @@ import 'package:persia_ping/ui/screens/login_screen.dart';
 import 'package:persia_ping/ui/screens/main_shell.dart';
 import 'package:persia_ping/ui/screens/onboarding_screen.dart';
 import 'package:persia_ping/ui/screens/settings_screen.dart';
-import 'package:persia_ping/ui/screens/speed_test_screen.dart';
-import 'package:persia_ping/ui/widgets/speed_gauge.dart';
+import 'package:persia_ping/ui/widgets/app_sheets.dart';
+import 'package:persia_ping/ui/widgets/liquid_glass.dart';
 import 'package:persia_ping/ui/widgets/world_map_canvas.dart';
 
 class _FakeStorage extends AuthStorage {
@@ -90,7 +89,6 @@ class _FakeStorage extends AuthStorage {
 class _FakeApiClient extends ApiClient {
   final RemoteAppConfig configToReturn;
   final bool healthOk;
-  final SpeedFileDownload? speedDownload;
   final bool tunnelVerified;
   final bool exitChanged;
   final bool controlPlaneProbeOk;
@@ -102,7 +100,6 @@ class _FakeApiClient extends ApiClient {
   _FakeApiClient({
     required this.configToReturn,
     this.healthOk = true,
-    this.speedDownload,
     this.tunnelVerified = true,
     this.exitChanged = true,
     this.controlPlaneProbeOk = true,
@@ -180,13 +177,6 @@ class _FakeApiClient extends ApiClient {
     directAddressRemembered = !rememberBaselineFails;
   }
 
-  @override
-  Future<SpeedFileDownload> downloadSpeedFile({
-    required String accessToken,
-    int sizeMb = 2,
-    bool retryOnAuthError = true,
-  }) async =>
-      speedDownload ?? const SpeedFileDownload(bytes: 2097152, elapsedMs: 260);
 }
 
 class _FakeNativeBridge extends NativeBridge {
@@ -553,7 +543,57 @@ void main() {
     expect(fakeNative.connectCalls, 1);
     expect(controller.vpnPhase, VpnConnectionPhase.connected);
     expect(controller.connectedSince, isNotNull);
+    expect(controller.connectedServer?.id, _vlessNode().id);
     expect(controller.errorMessage, isNull);
+  });
+
+  test('Selecting another location while connected switches and verifies the tunnel', () async {
+    final fakeNative = _FakeNativeBridge(
+      nextConnectResult: const VpnConnectResult(
+        connected: true,
+        state: 'connected',
+        coreVersion: '1.11.15',
+      ),
+    );
+    final controller = AppController(
+      api: _FakeApiClient(configToReturn: const RemoteAppConfig()),
+      storage: _FakeStorage(),
+      nativeBridge: fakeNative,
+    );
+    final first = _vlessNode();
+    const second = VpnServerNode(
+      id: 'fr-par-02',
+      countryCode: 'FR',
+      countryName: 'France',
+      countryNameFa: 'فرانسه',
+      city: 'Paris',
+      cityFa: 'پاریس',
+      labelEn: 'Paris 2',
+      labelFa: 'پاریس ۲',
+      host: 'fr.example.com',
+      port: 443,
+      latencyMs: 60,
+      loadPercent: 15,
+      singboxConfig: {
+        'type': 'vless',
+        'server': 'fr.example.com',
+        'server_port': 443,
+        'uuid': 'test-uuid',
+      },
+    );
+
+    controller.selectServer(first);
+    await controller.toggleVpnConnection();
+    expect(controller.connectedServer?.id, first.id);
+
+    controller.selectServer(second);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    expect(fakeNative.disconnectCalls, greaterThan(0));
+    expect(fakeNative.connectCalls, 2);
+    expect(controller.selectedServer?.id, second.id);
+    expect(controller.connectedServer?.id, second.id);
+    expect(controller.vpnPhase, VpnConnectionPhase.connected);
   });
 
   test('AppController never reports connected when the tunnel carries no traffic', () async {
@@ -1171,56 +1211,6 @@ void main() {
       throwsA(isA<ApiException>()),
     );
     expect(expiredCallbacks, 1);
-  });
-
-  test('AppController.runSpeedTest measures real /v1/speedfile bytes and fails clearly on error', () async {
-    bool failSpeedfile = false;
-    final mockHttp = MockClient((request) async {
-      if (request.url.path == '/v1/health') {
-        return http.Response(jsonEncode({'status': 'ok'}), 200);
-      }
-      if (request.url.path == '/v1/speedfile') {
-        if (failSpeedfile) {
-          return http.Response('unavailable', 503);
-        }
-        return http.Response.bytes(Uint8List(256 * 1024), 200);
-      }
-      return http.Response('{}', 200);
-    });
-
-    final storage = _FakeStorage();
-    await storage.saveSession(const AuthSession(
-      accessToken: 'valid-token',
-      refreshToken: 'valid-refresh',
-      userId: 'user-1',
-      email: 'u@example.com',
-    ));
-
-    final api = ApiClient(
-      nativeBridge: _FakeNativeBridge(),
-      httpClient: mockHttp,
-      baseUrlOverride: 'https://api.persiaping.test',
-    );
-    final controller = AppController(
-      api: api,
-      storage: storage,
-      nativeBridge: _FakeNativeBridge(),
-    );
-    controller.session = await storage.readSession();
-
-    await controller.runSpeedTest();
-    expect(controller.errorMessage, isNull);
-    expect(controller.lastSpeedTest, isNotNull);
-    expect(controller.lastSpeedTest!.isMeasured, isTrue);
-    expect(controller.lastSpeedTest!.bytesDownloaded, 256 * 1024);
-    expect(controller.lastSpeedTest!.downloadMbps, greaterThan(0));
-
-    // Error path must surface failure message and not fabricate a new speed test
-    final prevResult = controller.lastSpeedTest;
-    failSpeedfile = true;
-    await controller.runSpeedTest();
-    expect(controller.errorMessage, isNotNull);
-    expect(controller.lastSpeedTest, same(prevResult));
   });
 
   testWidgets('PersiaPingApp shows maintenance gate when maintenanceMode is true',
@@ -1919,6 +1909,7 @@ void main() {
       nativeBridge: _FakeNativeBridge(),
     );
     controller.isPersian = false;
+    controller.vpnPhase = VpnConnectionPhase.connected;
     controller.plans = const [
       SubscriptionPlan(
         id: 'p1',
@@ -1959,7 +1950,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 Month (2 Users)'), findsOneWidget);
     expect(find.byKey(const Key('account_promo_input')), findsOneWidget);
-    expect(find.byKey(const Key('account_subscribe_btn')), findsOneWidget);
+    expect(find.text('Disconnect the VPN before continuing to checkout.'), findsOneWidget);
+    final purchaseButton = tester.widget<PrimaryPillButton>(
+      find.byKey(const Key('account_subscribe_btn')),
+    );
+    expect(purchaseButton.onPressed, isNull);
+  });
+
+  testWidgets('PaywallComparisonSheet shows live plans and blocks checkout while VPN is active',
+      (tester) async {
+    final controller = AppController(
+      api: _FakeApiClient(configToReturn: const RemoteAppConfig()),
+      storage: _FakeStorage(),
+      nativeBridge: _FakeNativeBridge(),
+    );
+    controller.isPersian = false;
+    controller.vpnPhase = VpnConnectionPhase.connected;
+    controller.plans = const [
+      SubscriptionPlan(
+        id: 'p1',
+        code: '1m-1u',
+        name: '1 Month',
+        nameEn: '1 Month',
+        durationDays: 30,
+        priceAmount: 199000,
+        maxDevices: 1,
+      ),
+      SubscriptionPlan(
+        id: 'p2',
+        code: '1m-2u',
+        name: '1 Month (2 Users)',
+        nameEn: '1 Month (2 Users)',
+        durationDays: 30,
+        priceAmount: 319000,
+        maxDevices: 2,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => PaywallComparisonSheet(
+                  controller: controller,
+                  onOpenAccount: () {},
+                ),
+              ),
+              child: const Text('Open plans'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open plans'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('paywall_comparison_sheet')), findsOneWidget);
+    expect(find.byKey(const Key('paywall-plan-p1')), findsOneWidget);
+    expect(find.text('Disconnect the VPN before continuing to checkout.'), findsOneWidget);
+    final checkout = tester.widget<PrimaryPillButton>(
+      find.byKey(const Key('paywall-primary-cta')),
+    );
+    expect(checkout.onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('paywall-users-2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paywall-plan-p2')), findsOneWidget);
   });
 
   testWidgets('SettingsScreen opens Kill Switch guide sheet and Privacy sheet',
@@ -1990,60 +2051,6 @@ void main() {
     await tester.tap(privacyBtn);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('privacy_legal_sheet')), findsOneWidget);
-  });
-
-  test('PersiaSpeedGauge.mbpsToFraction maps calibrated dial stops monotonically', () {
-    expect(PersiaSpeedGauge.mbpsToFraction(-10), 0.0);
-    expect(PersiaSpeedGauge.mbpsToFraction(double.nan), 0.0);
-    expect(PersiaSpeedGauge.mbpsToFraction(0), 0.0);
-    expect(PersiaSpeedGauge.mbpsToFraction(5), closeTo(1 / 6, 0.0001));
-    expect(PersiaSpeedGauge.mbpsToFraction(25), closeTo(0.5, 0.0001));
-    expect(PersiaSpeedGauge.mbpsToFraction(100), closeTo(5 / 6, 0.0001));
-    expect(PersiaSpeedGauge.mbpsToFraction(250), 1.0);
-    expect(PersiaSpeedGauge.mbpsToFraction(999), 1.0);
-  });
-
-  testWidgets('SpeedTestScreen renders PersiaSpeedGauge and measures real throughput via API',
-      (tester) async {
-    final controller = AppController(
-      api: _FakeApiClient(
-        configToReturn: const RemoteAppConfig(),
-        healthOk: true,
-        speedDownload: const SpeedFileDownload(bytes: 2097152, elapsedMs: 260),
-      ),
-      storage: _FakeStorage(),
-      nativeBridge: _FakeNativeBridge(),
-    );
-    controller.isPersian = false;
-    controller.session = const AuthSession(
-      accessToken: 'tok-speed',
-      refreshToken: 'ref-speed',
-      userId: 'u-1',
-      email: 'speed@persiaping.test',
-    );
-
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: MaterialApp(home: SpeedTestScreen(controller: controller)),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('speed_test_gauge')), findsOneWidget);
-    expect(find.byKey(const Key('speed_gauge_value')), findsOneWidget);
-    expect(find.text('--.-'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('run_speed_test_btn')));
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    await tester.pumpAndSettle();
-
-    expect(controller.speedTestStage, SpeedTestStage.complete);
-    expect(controller.lastSpeedTest?.isMeasured, isTrue);
-    expect(find.text('64.5'), findsOneWidget);
-    expect(find.textContaining('2.0 MB'), findsOneWidget);
   });
 
   testWidgets('WorldMapCanvas pauses repeating pulse and settles cleanly under reduced motion',

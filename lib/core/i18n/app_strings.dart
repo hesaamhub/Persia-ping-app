@@ -115,7 +115,6 @@ class AppStrings {
   // Navigation
   String get navHome => fa ? 'خانه' : 'Home';
   String get navLocations => fa ? 'لوکیشن‌ها' : 'Locations';
-  String get navSpeed => fa ? 'تست سرعت' : 'Speed';
   String get navAccount => fa ? 'اشتراک' : 'Account';
   String get navSettings => fa ? 'تنظیمات' : 'Settings';
 
@@ -208,25 +207,6 @@ class AppStrings {
   String get noSearchMatches =>
       fa ? 'هیچ سروری با این جستجو پیدا نشد.' : 'No servers match your search.';
 
-  // Speed test
-  String get speedTestTitle => fa ? 'تست سرعت و پینگ' : 'Speed & Ping Test';
-  String get speedTestSubtitle => fa
-      ? 'اندازه‌گیری واقعی پینگ و سرعت دانلود مستقیم از سرور'
-      : 'Real latency and throughput measured directly from the server';
-  String get runSpeedTest => fa ? 'شروع تست سرعت' : 'Run Speed Test';
-  String get testingSpeed => fa ? 'در حال اندازه‌گیری...' : 'Measuring...';
-  String get latencyLabel => fa ? 'پینگ' : 'Latency';
-  String get downloadLabel => fa ? 'دانلود' : 'Download';
-  String get jitterLabel => fa ? 'جیتر' : 'Jitter';
-  String get measuredThroughput =>
-      fa ? 'سرعت واقعی دانلود اندازه‌گیری‌شده' : 'Measured download throughput';
-  String get speedTestFailed => fa
-      ? 'اندازه‌گیری سرعت دانلود ناموفق بود. اتصال خود را بررسی کنید.'
-      : 'Could not measure download throughput. Check your connection.';
-  String get speedTestSignInRequired => fa
-      ? 'برای اندازه‌گیری سرعت دانلود وارد حساب خود شوید.'
-      : 'Sign in to measure download throughput.';
-
   // Account & Plans
   String get accountTitle => fa ? 'حساب و اشتراک' : 'Account & Plans';
   String get activeSubscription => fa ? 'وضعیت فعلی اشتراک' : 'Current Membership';
@@ -237,6 +217,9 @@ class AppStrings {
   String get oneUserLabel => fa ? '۱ کاربره' : '1 User';
   String get twoUsersLabel => fa ? '۲ کاربره' : '2 Users';
   String get buyPlan => fa ? 'فعال‌سازی پلن' : 'Activate Plan';
+  String get vpnMustBeOffForPurchase => fa
+      ? 'برای خرید اشتراک، ابتدا اتصال VPN را قطع کنید.'
+      : 'Disconnect the VPN before continuing to checkout.';
   String get promoCodeLabel => fa ? 'کد تخفیف (اختیاری)' : 'Promo code (optional)';
   String get comparePlansBtn =>
       fa ? 'مقایسه رایگان و نامحدود' : 'Compare Free vs. Unlimited';
@@ -434,17 +417,5 @@ class AppStrings {
   String get viewAllPackageLicensesBtn =>
       fa ? 'مشاهده تمام مجوزهای بسته‌ها' : 'View All Package Licenses';
 
-  // Speed Gauge Stage Labels
-  String get speedStageReady =>
-      fa ? 'آماده اندازه‌گیری واقعی' : 'Ready for real measurement';
-  String get speedStageLatency =>
-      fa ? 'در حال سنجش پینگ و جیتر...' : 'Measuring latency & jitter...';
-  String get speedStageDownload =>
-      fa ? 'در حال دانلود بسته ۲ مگابایتی...' : 'Measuring 2 MB download...';
-  String get speedStageComplete =>
-      fa ? 'سرعت واقعی اندازه‌گیری شد' : 'Real throughput measured';
-  String get speedStageError =>
-      fa ? 'تست سرعت ناموفق بود' : 'Measurement failed';
-  String get speedRetestBtn => fa ? 'تست مجدد سرعت' : 'Run Again';
 }
 

@@ -9,15 +9,6 @@ class NativeHttpResponse {
   const NativeHttpResponse({required this.statusCode, required this.body});
 }
 
-class NativeByteDownloadResponse {
-  final int statusCode;
-  final int bytes;
-  const NativeByteDownloadResponse({
-    required this.statusCode,
-    required this.bytes,
-  });
-}
-
 class NativeIntegrityResult {
   final bool available;
   final String? token;
@@ -88,29 +79,6 @@ class NativeBridge {
       return NativeHttpResponse(
         statusCode: (raw['statusCode'] as num?)?.toInt() ?? 500,
         body: (raw['body'] ?? '').toString(),
-      );
-    } on MissingPluginException {
-      return null;
-    }
-  }
-
-  Future<NativeByteDownloadResponse?> httpDownloadBytes({
-    required String url,
-    required Map<String, String> headers,
-  }) async {
-    if (!_isAndroidNative) return null;
-    try {
-      final raw = await _channel.invokeMapMethod<String, dynamic>(
-        'downloadBytes',
-        {
-          'url': url,
-          'headers': headers,
-        },
-      );
-      if (raw == null) return null;
-      return NativeByteDownloadResponse(
-        statusCode: (raw['statusCode'] as num?)?.toInt() ?? 500,
-        bytes: (raw['bytes'] as num?)?.toInt() ?? 0,
       );
     } on MissingPluginException {
       return null;

@@ -21,18 +21,6 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
-class SpeedFileDownload {
-  final int bytes;
-  final int elapsedMs;
-  const SpeedFileDownload({required this.bytes, required this.elapsedMs});
-
-  double get downloadMbps {
-    if (bytes <= 0 || elapsedMs <= 0) return 0;
-    final seconds = elapsedMs / 1000.0;
-    return (bytes * 8.0) / seconds / 1000000.0;
-  }
-}
-
 typedef SessionGetter = AuthSession? Function();
 typedef DeviceIdGetter = Future<String> Function();
 typedef SessionUpdatedCallback = Future<void> Function(AuthSession session);
@@ -673,55 +661,4 @@ class ApiClient {
     return OrderInfo.fromJson(data);
   }
 
-  Future<SpeedFileDownload> downloadSpeedFile({
-    required String accessToken,
-    int sizeMb = 2,
-    bool retryOnAuthError = true,
-  }) async {
-    if (!isConfigured) {
-      throw const ApiException(0, 'API_BASE_URL is not configured');
-    }
-    final url = '$_baseUrl/v1/speedfile?size_mb=$sizeMb';
-    final headers = <String, String>{
-      'Accept': 'application/octet-stream',
-      'Authorization': 'Bearer $accessToken',
-    };
-
-    final sw = Stopwatch()..start();
-    final nativeResp = await _nativeBridge.httpDownloadBytes(
-      url: url,
-      headers: headers,
-    );
-
-    int statusCode;
-    int bytes;
-    if (nativeResp != null) {
-      statusCode = nativeResp.statusCode;
-      bytes = nativeResp.bytes;
-    } else {
-      final resp = await _fallbackHttp.get(Uri.parse(url), headers: headers);
-      statusCode = resp.statusCode;
-      bytes = resp.bodyBytes.length;
-    }
-    sw.stop();
-
-    if (statusCode == 401 && retryOnAuthError) {
-      final refreshed = await _refreshSessionOnce();
-      if (refreshed != null && refreshed.accessToken.isNotEmpty) {
-        return downloadSpeedFile(
-          accessToken: refreshed.accessToken,
-          sizeMb: sizeMb,
-          retryOnAuthError: false,
-        );
-      }
-    }
-
-    if (statusCode < 200 || statusCode >= 300) {
-      throw ApiException(statusCode, 'Speed test download failed ($statusCode)');
-    }
-    return SpeedFileDownload(
-      bytes: bytes,
-      elapsedMs: sw.elapsedMilliseconds < 1 ? 1 : sw.elapsedMilliseconds,
-    );
-  }
 }

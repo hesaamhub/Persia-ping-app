@@ -681,8 +681,9 @@ class _SpotlightSearchSheetState extends State<SpotlightSearchSheet> {
   }
 }
 
-/// Paywall comparison sheet backed strictly by real controller.plans.
-class PaywallComparisonSheet extends StatelessWidget {
+/// Full-featured upgrade paywall styled after the interactive web preview while
+/// using only real plans, entitlement state and checkout from AppController.
+class PaywallComparisonSheet extends StatefulWidget {
   final AppController controller;
   final VoidCallback onOpenAccount;
 
@@ -693,133 +694,468 @@ class PaywallComparisonSheet extends StatelessWidget {
   });
 
   @override
+  State<PaywallComparisonSheet> createState() => _PaywallComparisonSheetState();
+}
+
+class _PaywallComparisonSheetState extends State<PaywallComparisonSheet> {
+  int _users = 1;
+  String? _selectedPlanId;
+
+  @override
   Widget build(BuildContext context) {
-    final s = AppStrings(controller.isPersian);
+    final c = widget.controller;
+    final s = AppStrings(c.isPersian);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? PersiaColors.mutedDark : PersiaColors.mutedLight;
-
-    final rows = <(String, String, String)>[
-      (
-        controller.isPersian ? 'حجم روزانه' : 'Daily Data',
-        controller.isPersian ? '۱ GB / ۱۰۰ MB' : '1 GB / 100 MB',
-        controller.isPersian ? 'نامحدود' : 'Unlimited',
-      ),
-      (
-        controller.isPersian ? 'سرورهای گیمینگ' : 'Gaming Servers',
-        controller.isPersian ? 'قفل' : 'Locked',
-        controller.isPersian ? 'باز (گروه ۷)' : 'Unlocked (G7)',
-      ),
-      (
-        controller.isPersian ? 'تعداد دستگاه' : 'Devices',
-        controller.isPersian ? '۱ دستگاه' : '1 Device',
-        controller.isPersian ? 'تا ۲ دستگاه' : 'Up to 2',
-      ),
-    ];
+    final matchingPlans = c.plans
+        .where((p) => _users == 1 ? p.maxDevices <= 1 : p.maxDevices >= 2)
+        .toList()
+      ..sort((a, b) => b.durationDays.compareTo(a.durationDays));
+    final plans = matchingPlans.isNotEmpty ? matchingPlans : c.plans;
+    final selectedPlans = plans.where((p) => p.id == _selectedPlanId);
+    final selected = selectedPlans.isNotEmpty
+        ? selectedPlans.first
+        : (plans.isEmpty ? null : plans.first);
+    final bestDays = plans.isEmpty
+        ? 0
+        : plans.map((p) => p.durationDays).reduce((a, b) => a > b ? a : b);
 
     return _SheetChrome(
       key: const Key('paywall_comparison_sheet'),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              s.paywallHeadline,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              s.paywallSub,
-              style: TextStyle(fontSize: 12.5, color: muted, height: 1.45),
-            ),
-            const SizedBox(height: 16),
-            LiquidGlassCard(
-              borderRadius: 20,
-              padding: const EdgeInsets.all(14),
+      maxHeightFactor: 0.92,
+      child: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const Expanded(flex: 4, child: SizedBox()),
+                      const PersiaLogo(size: 38),
+                      const SizedBox(width: 10),
                       Expanded(
-                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.entitlement.isAllowanceExhausted
+                                  ? (c.isPersian
+                                      ? 'بدون انتظار، نامحدود متصل بمانید'
+                                      : 'Keep Connecting Without Limits')
+                                  : (c.isPersian
+                                      ? 'اینترنت آزاد، نامحدود و همیشه پایدار'
+                                      : 'Truly Unlimited, Unstoppable Internet'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              c.isPersian
+                                  ? 'انتخاب پلن مناسب برای ادامه اتصال'
+                                  : 'Choose a plan that works for you',
+                              style: TextStyle(fontSize: 11.5, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      LiquidGlassOrb(
+                        size: 36,
+                        onTap: () => Navigator.of(context).pop(),
+                        child: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    c.isPersian
+                        ? 'اینترنت آزاد، بدون محدودیت حجم و با دسترسی به همه سرورها.'
+                        : 'Full access to every server with no daily data cap.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, color: muted, height: 1.5),
+                  ),
+                  const SizedBox(height: 12),
+                  LiquidGlassCard(
+                    borderRadius: 20,
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                c.isPersian ? 'امکانات کلیدی' : 'Key features',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: muted,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                c.isPersian ? 'رایگان' : 'Free',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 10.5, color: muted),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                c.isPersian ? 'نامحدود' : 'Unlimited',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: PersiaColors.primaryBlue,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 16),
+                        _PaywallFeatureRow(
+                          icon: Icons.all_inclusive_rounded,
+                          label: c.isPersian ? 'حجم مصرفی' : 'Daily data',
+                          free: c.isPersian ? '۱۰۰ مگ / ۱ گیگ' : '100 MB / 1 GB',
+                          pro: c.isPersian ? 'کاملاً نامحدود' : 'Unlimited',
+                        ),
+                        _PaywallFeatureRow(
+                          icon: Icons.sports_esports_rounded,
+                          label: c.isPersian ? 'سرورهای گیمینگ' : 'Gaming servers',
+                          free: c.isPersian ? 'قفل' : 'Locked',
+                          pro: c.isPersian ? 'باز و اختصاصی' : 'Unlocked',
+                        ),
+                        _PaywallFeatureRow(
+                          icon: Icons.devices_rounded,
+                          label: c.isPersian ? 'دستگاه هم‌زمان' : 'Devices',
+                          free: c.isPersian ? '۱ دستگاه' : '1 device',
+                          pro: c.isPersian ? 'تا ۲ دستگاه' : 'Up to 2',
+                        ),
+                        _PaywallFeatureRow(
+                          icon: Icons.bolt_rounded,
+                          label: c.isPersian ? 'اولویت شبکه' : 'Network priority',
+                          free: c.isPersian ? 'استاندارد' : 'Standard',
+                          pro: c.isPersian ? 'حداکثر' : 'Priority',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
                         child: Text(
-                          controller.isPersian ? 'رایگان' : 'Free',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: muted,
+                          s.availablePlans,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          controller.isPersian ? 'نامحدود' : 'Unlimited',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: PersiaColors.primaryBlue,
-                          ),
+                      LiquidGlassCard(
+                        borderRadius: 999,
+                        padding: const EdgeInsets.all(3),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _PaywallUserChoice(
+                              key: const Key('paywall-users-1'),
+                              label: s.oneUserLabel,
+                              active: _users == 1,
+                              onTap: () => setState(() {
+                                _users = 1;
+                                _selectedPlanId = null;
+                              }),
+                            ),
+                            _PaywallUserChoice(
+                              key: const Key('paywall-users-2'),
+                              label: s.twoUsersLabel,
+                              active: _users == 2,
+                              onTap: () => setState(() {
+                                _users = 2;
+                                _selectedPlanId = null;
+                              }),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const Divider(height: 18),
-                  for (final r in rows) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: Text(
-                              r.$1,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: Text(
-                              r.$2,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11.5, color: muted),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: Text(
-                              r.$3,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: PersiaColors.mintSuccess,
-                              ),
-                            ),
-                          ),
-                        ],
+                  const SizedBox(height: 10),
+                  if (plans.isEmpty)
+                    LiquidGlassCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        s.noPlansAvailable,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: muted),
                       ),
-                    ),
-                  ],
+                    )
+                  else
+                    for (final plan in plans)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _PaywallPlanChoice(
+                          key: Key('paywall-plan-${plan.id}'),
+                          plan: plan,
+                          isPersian: c.isPersian,
+                          selected: selected?.id == plan.id,
+                          bestValue: plan.durationDays == bestDays && plans.length > 1,
+                          onTap: () => setState(() => _selectedPlanId = plan.id),
+                        ),
+                      ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            PrimaryPillButton(
-              label: s.viewPlansBtn,
-              onPressed: () {
-                Navigator.of(context).pop();
-                onOpenAccount();
-              },
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0C121E).withValues(alpha: 0.94)
+                  : const Color(0xFFEDF5FF).withValues(alpha: 0.96),
+              border: Border(
+                top: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white,
+                ),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (c.requiresVpnDisconnectForCheckout) ...[
+                  Text(
+                    s.vpnMustBeOffForPurchase,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: PersiaColors.warningAmber,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                ],
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    _PaywallTrustItem(
+                      icon: Icons.verified_user_rounded,
+                      color: PersiaColors.mintSuccess,
+                      label: s.instantActivation,
+                    ),
+                    _PaywallTrustItem(
+                      icon: Icons.send_rounded,
+                      color: const Color(0xFF229ED9),
+                      label: s.telegramSupport,
+                    ),
+                    if (c.remoteConfig.showNoLogsClaim)
+                      _PaywallTrustItem(
+                        icon: Icons.visibility_off_rounded,
+                        color: PersiaColors.skyAccent,
+                        label: s.chipNoLogs,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                PrimaryPillButton(
+                  key: const Key('paywall-primary-cta'),
+                  label: selected == null
+                      ? s.noPlansAvailable
+                      : '${s.buyPlan} · ${PersiaFormatters.formatToman(selected.priceAmount, c.isPersian)}',
+                  loading: c.busy,
+                  onPressed: selected == null || c.busy ||
+                          c.requiresVpnDisconnectForCheckout
+                      ? null
+                      : () => c.startCheckout(selected),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaywallUserChoice extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _PaywallUserChoice({
+    super.key,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(44, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        foregroundColor: active ? Colors.white : PersiaColors.mutedLight,
+        backgroundColor: active ? PersiaColors.primaryBlue : Colors.transparent,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+class _PaywallFeatureRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String free;
+  final String pro;
+
+  const _PaywallFeatureRow({
+    required this.icon,
+    required this.label,
+    required this.free,
+    required this.pro,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).brightness == Brightness.dark
+        ? PersiaColors.mutedDark
+        : PersiaColors.mutedLight;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Row(
+              children: [
+                Icon(icon, size: 14, color: PersiaColors.skyAccent),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              free,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 9.5, color: muted),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              pro,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 9.5,
+                color: PersiaColors.mintSuccess,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaywallPlanChoice extends StatelessWidget {
+  final SubscriptionPlan plan;
+  final bool isPersian;
+  final bool selected;
+  final bool bestValue;
+  final VoidCallback onTap;
+
+  const _PaywallPlanChoice({
+    super.key,
+    required this.plan,
+    required this.isPersian,
+    required this.selected,
+    required this.bestValue,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? PersiaColors.mutedDark : PersiaColors.mutedLight;
+    final daily = plan.durationDays > 0
+        ? (plan.priceAmount / plan.durationDays).round()
+        : plan.priceAmount;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: LiquidGlassCard(
+        borderRadius: 22,
+        highlighted: selected,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+              color: selected ? PersiaColors.primaryBlue : muted,
+              size: 20,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    plan.localizedName(isPersian),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    isPersian
+                        ? 'روزی ${PersiaFormatters.formatToman(daily, true)}'
+                        : '${PersiaFormatters.formatToman(daily, false)} / day',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: bestValue ? PersiaColors.mintSuccess : muted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (bestValue)
+                    Text(
+                      isPersian ? 'به‌صرفه‌ترین' : 'Best value',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        color: PersiaColors.mintSuccess,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              PersiaFormatters.formatToman(plan.priceAmount, isPersian),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
             ),
           ],
         ),

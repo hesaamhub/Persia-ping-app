@@ -546,13 +546,39 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
+                        if (c.requiresVpnDisconnectForCheckout) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: PersiaColors.warningAmber.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: PersiaColors.warningAmber.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Text(
+                              s.vpnMustBeOffForPurchase,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: PersiaColors.warningAmber,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
                         if (activePlan != null)
                           PrimaryPillButton(
                             key: const Key('account_subscribe_btn'),
                             label:
                                 '${s.buyPlan} · ${PersiaFormatters.formatToman(activePlan.priceAmount, c.isPersian)}',
                             loading: c.busy,
-                            onPressed: c.busy
+                            onPressed: c.busy || c.requiresVpnDisconnectForCheckout
                                 ? null
                                 : () => c.startCheckout(
                                       activePlan,

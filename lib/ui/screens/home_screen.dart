@@ -16,14 +16,12 @@ class HomeScreen extends StatefulWidget {
   final AppController controller;
   final VoidCallback onOpenLocations;
   final VoidCallback onOpenAccount;
-  final VoidCallback? onOpenSpeed;
 
   const HomeScreen({
     super.key,
     required this.controller,
     required this.onOpenLocations,
     required this.onOpenAccount,
-    this.onOpenSpeed,
   });
 
   @override
@@ -35,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _pillExpanded = false;
   _DrawerSortMode _sortMode = _DrawerSortMode.popular;
   int _handshakeStep = 0;
+  bool _isTickerEnabled = true;
   Timer? _clockTimer;
   Timer? _handshakeTimer;
 
@@ -42,6 +41,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isTickerEnabled = TickerMode.of(context);
     _syncTimers();
   }
 
@@ -68,6 +73,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _syncTimers() {
+    if (!_isTickerEnabled) {
+      _clockTimer?.cancel();
+      _clockTimer = null;
+      _handshakeTimer?.cancel();
+      _handshakeTimer = null;
+      return;
+    }
     final phase = widget.controller.vpnPhase;
     if (phase == VpnConnectionPhase.connected) {
       _handshakeTimer?.cancel();
@@ -143,7 +155,9 @@ class _HomeScreenState extends State<HomeScreen> {
             c.vpnPhase == VpnConnectionPhase.verifying;
         final isDegraded = c.vpnPhase == VpnConnectionPhase.degraded;
         final isExhausted = ent.isAllowanceExhausted && !isConnected;
-        final activeServer = c.selectedServer ?? c.fastestAvailableServer;
+        final activeServer = isConnected
+            ? c.connectedServer
+            : c.selectedServer ?? c.fastestAvailableServer;
         final recent = c.recentServers;
 
         final broadcastText = c.isPersian
@@ -156,8 +170,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _ => s.handshakeStep3Title,
         };
 
-        final cardHeadline = isConnected && activeServer != null
-            ? '${activeServer.localizedCity(c.isPersian)}, ${activeServer.localizedCountry(c.isPersian)}'
+        final cardHeadline = isConnected
+            ? activeServer != null
+                ? '${activeServer.localizedCity(c.isPersian)}, ${activeServer.localizedCountry(c.isPersian)}'
+                : s.statusProtected
             : isDegraded
                 ? (c.isPersian ? 'ترافیک عبور نمی‌کند' : 'Traffic is not flowing')
                 : isConnecting
@@ -166,10 +182,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? s.limitReachedTitle
                         : s.statusUnprotected;
 
-        final cardSubtitle = isConnected && activeServer != null
-            ? (activeServer.latencyMs > 0
-                ? '${s.encryptedTunnelActive} · ${activeServer.latencyMs} ms'
-                : '${s.encryptedTunnelActive} · ${activeServer.protocolLabel}')
+        final cardSubtitle = isConnected
+            ? activeServer != null
+                ? (activeServer.latencyMs > 0
+                    ? '${s.encryptedTunnelActive} · ${activeServer.latencyMs} ms'
+                    : '${s.encryptedTunnelActive} · ${activeServer.protocolLabel}')
+                : s.encryptedTunnelActive
             : isDegraded
                 ? (c.errorMessage ??
                     (c.isPersian
@@ -178,12 +196,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 : isConnecting
                     ? s.statusConnecting
                     : isExhausted
-                    ? s.limitReachedSub
-                    : activeServer != null
-                        ? (c.autoMode
-                            ? s.readyForQuickConnect
-                            : '${activeServer.localizedCountry(c.isPersian)} · ${activeServer.localizedLabel(c.isPersian)}')
-                        : s.noServersAvailable;
+                        ? s.limitReachedSub
+                        : activeServer != null
+                            ? (c.autoMode
+                                ? s.readyForQuickConnect
+                                : '${activeServer.localizedCountry(c.isPersian)} · ${activeServer.localizedLabel(c.isPersian)}')
+                            : s.noServersAvailable;
 
         final ctaLabel = isExhausted
             ? s.choosePlanCta
@@ -201,11 +219,13 @@ class _HomeScreenState extends State<HomeScreen> {
           fit: StackFit.expand,
           children: [
             // 1. FULL-BLEED ANIMATED VECTOR WORLD MAP
-            WorldMapCanvas(
-              phase: c.vpnPhase,
-              activeServer: activeServer,
-              servers: c.servers,
-              anchorYRatio: _drawerExpanded ? 0.19 : 0.29,
+            RepaintBoundary(
+              child: WorldMapCanvas(
+                phase: c.vpnPhase,
+                activeServer: activeServer,
+                servers: c.servers,
+                anchorYRatio: _drawerExpanded ? 0.19 : 0.29,
+              ),
             ),
 
             // 2. STATE-DRIVEN ATMOSPHERIC TOP SCRIM (smoothly morphs rose -> slate -> emerald)
@@ -315,7 +335,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               onToggle: () => setState(
                                 () => _pillExpanded = !_pillExpanded,
                               ),
-                              onOpenSpeed: widget.onOpenSpeed,
                             ),
                           ),
                         ),
@@ -1117,7 +1136,6 @@ class _ExpandableStatusPill extends StatelessWidget {
   final String elapsedText;
   final String coreVersion;
   final VoidCallback onToggle;
-  final VoidCallback? onOpenSpeed;
 
   const _ExpandableStatusPill({
     super.key,
@@ -1130,7 +1148,6 @@ class _ExpandableStatusPill extends StatelessWidget {
     required this.elapsedText,
     required this.coreVersion,
     required this.onToggle,
-    this.onOpenSpeed,
   });
 
   @override
@@ -1262,34 +1279,6 @@ class _ExpandableStatusPill extends StatelessWidget {
                     _PillDetailRow(
                       label: s.sessionDurationLabel,
                       value: elapsedText,
-                    ),
-                  ],
-                  if (onOpenSpeed != null) ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: onOpenSpeed,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: PersiaColors.lightSky,
-                          side: BorderSide(
-                            color: PersiaColors.lightSky.withValues(alpha: 0.4),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          minimumSize: const Size(0, 32),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                        icon: const Icon(Icons.speed_rounded, size: 15),
-                        label: Text(
-                          s.navSpeed,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ],

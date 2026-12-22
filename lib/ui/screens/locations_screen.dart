@@ -1081,6 +1081,32 @@ class _DeviceLimitPaywallSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 if (plans.isNotEmpty) ...[
+                  if (controller.requiresVpnDisconnectForCheckout) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PersiaColors.warningAmber.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: PersiaColors.warningAmber.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        s.vpnMustBeOffForPurchase,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: PersiaColors.warningAmber,
+                        ),
+                      ),
+                    ),
+                  ],
                   Text(
                     s.availablePlans,
                     style: Theme.of(context)
@@ -1127,7 +1153,8 @@ class _DeviceLimitPaywallSheet extends StatelessWidget {
                           ),
                           const SizedBox(width: 10),
                           FilledButton(
-                            onPressed: controller.busy
+                            onPressed: controller.busy ||
+                                    controller.requiresVpnDisconnectForCheckout
                                 ? null
                                 : () {
                                     Navigator.of(context).pop();

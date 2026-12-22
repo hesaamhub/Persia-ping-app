@@ -72,89 +72,111 @@ class _LoginScreenState extends State<LoginScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
                 children: [
-                  // Top Language & Theme Floating Glass Controls
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      LiquidGlassOrb(
-                        size: 38,
-                        onTap: c.toggleTheme,
-                        child: Icon(
-                          c.isDark
-                              ? Icons.dark_mode_rounded
-                              : Icons.light_mode_rounded,
-                          size: 18,
-                          color: isDark
-                              ? PersiaColors.lightSky
-                              : PersiaColors.primaryBlue,
+                  // Hero image and controls mirror the preview welcome composition.
+                  SizedBox(
+                    height: 300,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(30),
+                          child: Image.asset(
+                            'assets/images/login_earth_horizon.jpg',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.bottomCenter,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(99),
-                        onTap: c.toggleLanguage,
-                        child: Container(
-                          height: 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
+                        DecoratedBox(
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF171F30).withValues(alpha: 0.84)
-                                : Colors.white.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.14)
-                                  : Colors.white,
-                            ),
-                          ),
-                          child: Text(
-                            c.isPersian ? 'English' : 'فارسی',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                            borderRadius: BorderRadius.circular(30),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: isDark
+                                  ? [
+                                      const Color(0x22081326),
+                                      const Color(0x5C0B111D),
+                                      PersiaColors.darkCanvas.withValues(alpha: 0.98),
+                                    ]
+                                  : [
+                                      const Color(0x220A204E),
+                                      const Color(0x33DCEBFF),
+                                      PersiaColors.lightCanvas.withValues(alpha: 0.98),
+                                    ],
+                              stops: const [0, 0.56, 1],
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-
-                  // Centered Brand Mark & Welcome Headline
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
-                        color: isDark
-                            ? const Color(0xFF131D30).withValues(alpha: 0.80)
-                            : Colors.white.withValues(alpha: 0.85),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.16)
-                              : Colors.white,
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Row(
+                            children: [
+                              LiquidGlassOrb(
+                                size: 38,
+                                onTap: c.toggleTheme,
+                                child: Icon(
+                                  c.isDark
+                                      ? Icons.dark_mode_rounded
+                                      : Icons.light_mode_rounded,
+                                  size: 18,
+                                  color: isDark
+                                      ? PersiaColors.lightSky
+                                      : PersiaColors.primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(99),
+                                onTap: c.toggleLanguage,
+                                child: Container(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: Colors.white),
+                                  ),
+                                  child: Text(
+                                    c.isPersian ? 'EN' : 'فا',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      child: const PersiaLogo(size: 70),
+                        Positioned(
+                          top: 52,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(26),
+                                color: Colors.white.withValues(alpha: 0.78),
+                                border: Border.all(color: Colors.white),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: PersiaColors.primaryBlue.withValues(alpha: 0.24),
+                                    blurRadius: 30,
+                                    offset: const Offset(0, 14),
+                                  ),
+                                ],
+                              ),
+                              child: const PersiaLogo(size: 70),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    s.loginTitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.loginSubtitle,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: muted, height: 1.55),
-                  ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 10),
 
                   if (!c.api.isConfigured) ...[
                     LiquidGlassCard(
@@ -260,6 +282,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                          s.loginTitle,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          s.loginSubtitle,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: muted, height: 1.5),
+                        ),
+                        const SizedBox(height: 14),
                         PrimaryPillButton(
                           key: const Key('google_signin_btn'),
                           label: s.continueWithGoogle,

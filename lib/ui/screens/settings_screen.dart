@@ -8,18 +8,15 @@ import '../widgets/app_sheets.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/persia_logo.dart';
 import 'about_licenses_screen.dart';
-import 'speed_test_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppController controller;
   final VoidCallback? onOpenAccount;
-  final VoidCallback? onOpenSpeed;
 
   const SettingsScreen({
     super.key,
     required this.controller,
     this.onOpenAccount,
-    this.onOpenSpeed,
   });
 
   @override
@@ -298,30 +295,6 @@ class SettingsScreen extends StatelessWidget {
                                 builder: (_) =>
                                     KillSwitchGuideSheet(controller: c),
                               ),
-                            ),
-                            Divider(height: 1, color: dividerColor),
-                            _SettingsRow(
-                              key: const Key('settings_speed_test_btn'),
-                              icon: Icons.speed_rounded,
-                              tone: SquircleTone.blue,
-                              title: s.speedTestTitle,
-                              subtitle: s.speedTestSubtitle,
-                              trailing: Icon(
-                                c.isPersian
-                                    ? Icons.chevron_left_rounded
-                                    : Icons.chevron_right_rounded,
-                                size: 18,
-                                color: muted,
-                              ),
-                              onTap: onOpenSpeed ??
-                                  () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            SpeedTestScreen(controller: c),
-                                      ),
-                                    );
-                                  },
                             ),
                             Divider(height: 1, color: dividerColor),
                             _SettingsRow(

@@ -17,7 +17,6 @@ import 'package:persia_ping/ui/screens/login_screen.dart';
 import 'package:persia_ping/ui/screens/main_shell.dart';
 import 'package:persia_ping/ui/screens/onboarding_screen.dart';
 import 'package:persia_ping/ui/screens/settings_screen.dart';
-import 'package:persia_ping/ui/screens/speed_test_screen.dart';
 
 class _VisualStorage extends AuthStorage {
   AuthSession? _session;
@@ -461,7 +460,7 @@ void main() {
     );
   });
 
-  testWidgets('Visual QA 390x844: Settings, Speed Gauge & About/Licenses',
+  testWidgets('Visual QA 390x844: Settings & About/Licenses',
       (tester) async {
     final cSet = _buildController(isPersian: true, isDark: false);
     await _pumpAndMaybeCapture(
@@ -470,24 +469,6 @@ void main() {
       isPersian: true,
       isDark: false,
       home: Scaffold(body: SettingsScreen(controller: cSet)),
-    );
-
-    final cSpeed = _buildController(isPersian: false, isDark: true);
-    cSpeed.speedTestStage = SpeedTestStage.complete;
-    cSpeed.lastSpeedTest = SpeedTestResult(
-      latencyMs: 42,
-      jitterMs: 5,
-      downloadMbps: 64.5,
-      bytesDownloaded: 2097152,
-      isMeasured: true,
-      measuredAt: DateTime(2026, 12, 9),
-    );
-    await _pumpAndMaybeCapture(
-      tester,
-      name: 'speed_test_measured_dark_en',
-      isPersian: false,
-      isDark: true,
-      home: SpeedTestScreen(controller: cSpeed),
     );
 
     final cAbout = _buildController(isPersian: false, isDark: false);

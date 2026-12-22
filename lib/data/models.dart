@@ -665,24 +665,6 @@ class OrderInfo {
   }
 }
 
-class SpeedTestResult {
-  final int latencyMs;
-  final int jitterMs;
-  final double downloadMbps;
-  final int bytesDownloaded;
-  final bool isMeasured;
-  final DateTime measuredAt;
-
-  const SpeedTestResult({
-    required this.latencyMs,
-    required this.jitterMs,
-    required this.downloadMbps,
-    this.bytesDownloaded = 0,
-    this.isMeasured = true,
-    required this.measuredAt,
-  });
-}
-
 class DeviceInfo {
   final String id;
   final String deviceLabel;

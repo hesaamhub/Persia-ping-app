@@ -10,7 +10,6 @@ import 'account_screen.dart';
 import 'home_screen.dart';
 import 'locations_screen.dart';
 import 'settings_screen.dart';
-import 'speed_test_screen.dart';
 
 /// Main authenticated shell with the preview's split floating Liquid Glass bottom bar:
 /// - Physical LTR geometry:
@@ -29,20 +28,36 @@ class _MainShellState extends State<MainShell> {
   // 0 = Settings, 1 = Home (default), 2 = Locations, 3 = Account
   int _index = 1;
 
-  void _openSpeedTest() {
-    Navigator.of(context).push(
-      GlassPageRoute(
-        builder: (_) => SpeedTestScreen(controller: widget.controller),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final pages = <Widget>[
+      SettingsScreen(
+        controller: c,
+        onOpenAccount: () => setState(() => _index = 3),
+      ),
+      HomeScreen(
+        controller: c,
+        onOpenLocations: () => setState(() => _index = 2),
+        onOpenAccount: () => setState(() => _index = 3),
+      ),
+      LocationsScreen(
+        controller: c,
+        onServerSelected: () => setState(() => _index = 1),
+        onOpenAccount: () => setState(() => _index = 3),
+      ),
+      AccountScreen(controller: c),
+    ];
     return AnimatedBuilder(
       animation: c,
-      builder: (context, _) {
+      child: IndexedStack(
+        index: _index,
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            TickerMode(enabled: i == _index, child: pages[i]),
+        ],
+      ),
+      builder: (context, pagesChild) {
         final s = AppStrings(c.isPersian);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final isConnected = c.vpnPhase == VpnConnectionPhase.connected;
@@ -64,31 +79,11 @@ class _MainShellState extends State<MainShell> {
           _ => Alignment.center,
         };
 
-        final pages = [
-          SettingsScreen(
-            controller: c,
-            onOpenAccount: () => setState(() => _index = 3),
-            onOpenSpeed: _openSpeedTest,
-          ),
-          HomeScreen(
-            controller: c,
-            onOpenLocations: () => setState(() => _index = 2),
-            onOpenAccount: () => setState(() => _index = 3),
-            onOpenSpeed: _openSpeedTest,
-          ),
-          LocationsScreen(
-            controller: c,
-            onServerSelected: () => setState(() => _index = 1),
-            onOpenAccount: () => setState(() => _index = 3),
-          ),
-          AccountScreen(controller: c),
-        ];
-
         return Scaffold(
           extendBody: true,
           body: Stack(
             children: [
-              IndexedStack(index: _index, children: pages),
+              pagesChild!,
               // Split Floating Liquid Glass Bottom Navigation Bar
               Positioned(
                 left: 0,

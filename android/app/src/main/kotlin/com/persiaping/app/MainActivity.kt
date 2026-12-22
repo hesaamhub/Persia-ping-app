@@ -201,7 +201,6 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "httpRequest" -> handleHttpRequest(call.arguments as? Map<*, *>, result)
-                    "downloadBytes" -> handleDownloadBytes(call.arguments as? Map<*, *>, result)
                     "requestIntegrityToken" -> {
                         val nonce = call.argument<String>("nonce") ?: ""
                         requestIntegrityToken(nonce, result)
@@ -321,57 +320,6 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     result.error("HTTP_ERROR", e.message ?: "Network error", e.javaClass.simpleName)
-                }
-            }
-        }
-    }
-
-    private fun handleDownloadBytes(args: Map<*, *>?, result: MethodChannel.Result) {
-        val url = args?.get("url") as? String ?: run {
-            result.error("INVALID_URL", "Missing URL", null)
-            return
-        }
-        val headersMap = (args["headers"] as? Map<*, *>)?.entries?.associate {
-            it.key.toString() to (it.value?.toString() ?: "")
-        } ?: emptyMap()
-
-        ioExecutor.execute {
-            try {
-                val parsed = URI(url)
-                if (!BuildConfig.DEBUG && parsed.scheme?.lowercase() != "https") {
-                    runOnUiThread {
-                        result.error("INSECURE_SCHEME", "Release builds require HTTPS", null)
-                    }
-                    return@execute
-                }
-                val headersBuilder = Headers.Builder()
-                headersMap.forEach { (k, v) -> headersBuilder.add(k, v) }
-                val request = Request.Builder()
-                    .url(url)
-                    .headers(headersBuilder.build())
-                    .get()
-                    .build()
-
-                httpClient.newCall(request).execute().use { response ->
-                    var totalBytes = 0L
-                    val stream = response.body?.byteStream()
-                    if (stream != null) {
-                        val buffer = ByteArray(16384)
-                        while (true) {
-                            val read = stream.read(buffer)
-                            if (read <= 0) break
-                            totalBytes += read
-                        }
-                    }
-                    val payload = mapOf(
-                        "statusCode" to response.code,
-                        "bytes" to totalBytes
-                    )
-                    runOnUiThread { result.success(payload) }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    result.error("HTTP_ERROR", e.message ?: "Download error", e.javaClass.simpleName)
                 }
             }
         }

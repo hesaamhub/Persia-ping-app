@@ -10,14 +10,6 @@ import '../data/models.dart';
 import '../data/native_bridge.dart';
 import '../data/singbox_config_builder.dart';
 
-enum SpeedTestStage {
-  idle,
-  probingLatency,
-  measuringDownload,
-  complete,
-  error,
-}
-
 class AppController extends ChangeNotifier {
   final ApiClient api;
   final AuthStorage storage;
@@ -67,6 +59,8 @@ class AppController extends ChangeNotifier {
   List<DeviceInfo> devices = const [];
   bool loadingDevices = false;
   VpnServerNode? selectedServer;
+  VpnServerNode? connectedServer;
+  String? _nativeConnectedServerName;
   String? pendingOrderId;
   String? lastConnectedCoreVersion;
 
@@ -77,15 +71,15 @@ class AppController extends ChangeNotifier {
 
   VpnConnectionPhase vpnPhase = VpnConnectionPhase.disconnected;
   DateTime? connectedSince;
-  bool runningSpeedTest = false;
-  SpeedTestStage speedTestStage = SpeedTestStage.idle;
-  int? liveSpeedLatencyMs;
-  int? liveSpeedJitterMs;
-  SpeedTestResult? lastSpeedTest;
 
   bool otpRequested = false;
 
   bool get isAuthenticated => session != null;
+
+  bool get requiresVpnDisconnectForCheckout =>
+      vpnPhase == VpnConnectionPhase.connected ||
+      vpnPhase == VpnConnectionPhase.connecting ||
+      vpnPhase == VpnConnectionPhase.verifying;
 
   bool get isMaintenanceBlocked => remoteConfig.maintenanceMode;
 
@@ -137,6 +131,8 @@ class AppController extends ChangeNotifier {
     await nativeBridge.disconnectVpn();
     await storage.clearSession();
     vpnPhase = VpnConnectionPhase.disconnected;
+    _nativeConnectedServerName = null;
+    connectedServer = null;
     connectedSince = null;
     session = null;
     servers = const [];
@@ -209,6 +205,8 @@ class AppController extends ChangeNotifier {
     if (event.connected && event.state == 'connected') {
       // Native confirms a live TUN, not working traffic. Stay in "verifying"
       // until the API answers through the tunnel (see toggleVpnConnection).
+      _nativeConnectedServerName = event.serverName;
+      connectedServer = _resolveConnectedServer(event.serverName) ?? connectedServer;
       if (vpnPhase != VpnConnectionPhase.connected) {
         vpnPhase = VpnConnectionPhase.verifying;
         connectedSince = null;
@@ -217,15 +215,37 @@ class AppController extends ChangeNotifier {
       vpnPhase = VpnConnectionPhase.connecting;
     } else if (event.state == 'error') {
       vpnPhase = VpnConnectionPhase.disconnected;
+      _nativeConnectedServerName = null;
+      connectedServer = null;
       connectedSince = null;
       errorMessage = event.displayError;
     } else {
       vpnPhase = VpnConnectionPhase.disconnected;
+      _nativeConnectedServerName = null;
+      connectedServer = null;
       connectedSince = null;
     }
     if (notify) {
       notifyListeners();
     }
+  }
+
+  VpnServerNode? _resolveConnectedServer(String? serverName) {
+    final name = serverName?.trim();
+    if (name == null || name.isEmpty) return null;
+    for (final server in servers) {
+      final displayName = isPersian
+          ? (server.labelFa.isNotEmpty ? server.labelFa : server.countryNameFa)
+          : (server.labelEn.isNotEmpty ? server.labelEn : server.countryName);
+      if (displayName == name || server.labelEn == name || server.labelFa == name) {
+        return server;
+      }
+    }
+    return null;
+  }
+
+  void _refreshConnectedServerFromNativeName() {
+    connectedServer = _resolveConnectedServer(_nativeConnectedServerName);
   }
 
   Future<void> completeOnboarding() async {
@@ -361,6 +381,7 @@ class AppController extends ChangeNotifier {
       servers = const [];
       selectedServer = null;
     }
+    _refreshConnectedServerFromNativeName();
 
     try {
       plans = await api.fetchPlans();
@@ -440,6 +461,8 @@ class AppController extends ChangeNotifier {
     selectedServer = null;
     devices = const [];
     vpnPhase = VpnConnectionPhase.disconnected;
+    _nativeConnectedServerName = null;
+    connectedServer = null;
     connectedSince = null;
     errorMessage = message ??
         (isPersian
@@ -485,6 +508,7 @@ class AppController extends ChangeNotifier {
     } catch (e) {
       errorMessage = e.toString();
     }
+    _refreshConnectedServerFromNativeName();
     notifyListeners();
   }
 
@@ -606,16 +630,45 @@ class AppController extends ChangeNotifier {
   }
 
   void selectServer(VpnServerNode node, {bool isAuto = false}) {
+    final currentTunnelServerId = connectedServer?.id ?? selectedServer?.id;
+    final shouldSwitchConnectedTunnel =
+        vpnPhase == VpnConnectionPhase.connected &&
+        currentTunnelServerId != node.id;
     selectedServer = node;
     autoMode = isAuto;
     _recordRecentServer(node.id);
     notifyListeners();
+    if (shouldSwitchConnectedTunnel) {
+      unawaited(_switchConnectedServer());
+    }
+  }
+
+  int _switchGeneration = 0;
+
+  Future<void> _switchConnectedServer() async {
+    final generation = ++_switchGeneration;
+    vpnPhase = VpnConnectionPhase.connecting;
+    errorMessage = null;
+    notifyListeners();
+
+    await nativeBridge.disconnectVpn();
+    if (generation != _switchGeneration) return;
+
+    _nativeConnectedServerName = null;
+    connectedServer = null;
+    connectedSince = null;
+    vpnPhase = VpnConnectionPhase.disconnected;
+    notifyListeners();
+    // `selectServer` already persisted the new target; start a fresh verified
+    // connection so the UI only marks it active after its traffic check succeeds.
+    await toggleVpnConnection();
   }
 
   void selectFastestServer() {
     final best = fastestAvailableServer;
     if (best != null) {
-      selectedServer = best;
+      selectServer(best, isAuto: true);
+      return;
     }
     autoMode = true;
     notifyListeners();
@@ -636,12 +689,15 @@ class AppController extends ChangeNotifier {
 
 
   Future<void> toggleVpnConnection() async {
+    ++_switchGeneration;
     // A failed attempt is over: the CTA says "Retry" there, so tapping it must
     // start a new attempt, not "cancel" something that no longer exists.
     final isRetry = vpnPhase == VpnConnectionPhase.degraded || vpnFailedClosed;
     if (isRetry) {
       await nativeBridge.disconnectVpn();
       vpnPhase = VpnConnectionPhase.disconnected;
+      _nativeConnectedServerName = null;
+      connectedServer = null;
       connectedSince = null;
       errorMessage = null;
       notifyListeners();
@@ -656,6 +712,8 @@ class AppController extends ChangeNotifier {
       _vpnAttempt++;
       await nativeBridge.disconnectVpn();
       vpnPhase = VpnConnectionPhase.disconnected;
+      _nativeConnectedServerName = null;
+      connectedServer = null;
       connectedSince = null;
       errorMessage = null;
       notifyListeners();
@@ -664,13 +722,6 @@ class AppController extends ChangeNotifier {
     _cancelRequested = false;
     vpnFailedClosed = false;
     final attempt = ++_vpnAttempt;
-    // Baseline for "did traffic actually leave through the proxy": captured while
-    // the tunnel is still down. Awaited on purpose — fired in the background it can
-    // land after TUN is up and record the *proxied* address, which would make every
-    // attempt look unchanged.
-    await api.rememberDirectExitAddress();
-    if (_isAttemptCancelled(attempt)) return;
-
     final target = selectedServer ?? fastestAvailableServer;
     if (target == null) {
       vpnPhase = VpnConnectionPhase.disconnected;
@@ -701,6 +752,11 @@ class AppController extends ChangeNotifier {
     vpnPhase = VpnConnectionPhase.connecting;
     errorMessage = null;
     notifyListeners();
+
+    // Capture the physical exit while the tunnel is still down. The UI already
+    // reflects the tap before these bounded network probes are awaited.
+    await api.rememberDirectExitAddress();
+    if (_isAttemptCancelled(attempt)) return;
 
     final serverDisplayName = isPersian
         ? (target.labelFa.isNotEmpty ? target.labelFa : target.countryNameFa)
@@ -734,11 +790,15 @@ class AppController extends ChangeNotifier {
         // of resurrecting a "connected" state they already dismissed.
         await nativeBridge.disconnectVpn();
         vpnPhase = VpnConnectionPhase.disconnected;
+        _nativeConnectedServerName = null;
+        connectedServer = null;
         connectedSince = null;
         notifyListeners();
         return;
       }
       if (exitChanged) {
+        connectedServer = target;
+        _nativeConnectedServerName = serverDisplayName;
         vpnPhase = VpnConnectionPhase.connected;
         connectedSince = result.connectedSinceMs != null &&
                 result.connectedSinceMs! > 0
@@ -776,6 +836,8 @@ class AppController extends ChangeNotifier {
         await nativeBridge.disconnectVpn();
         vpnFailedClosed = true;
         vpnPhase = VpnConnectionPhase.degraded;
+        _nativeConnectedServerName = null;
+        connectedServer = null;
         connectedSince = null;
         final base = isPersian
             ? 'اتصال VPN برقرار نشد؛ ترافیکی از تونل عبور نکرد و تونل بسته شد.'
@@ -786,6 +848,8 @@ class AppController extends ChangeNotifier {
       }
     } else {
       vpnPhase = VpnConnectionPhase.disconnected;
+      _nativeConnectedServerName = null;
+      connectedServer = null;
       connectedSince = null;
       errorMessage = result.displayError;
     }
@@ -839,6 +903,7 @@ class AppController extends ChangeNotifier {
     if (await _verifyTunnelTraffic()) return;
     await nativeBridge.disconnectVpn();
     vpnPhase = VpnConnectionPhase.degraded;
+    connectedServer = null;
     connectedSince = null;
     errorMessage = isPersian
         ? 'اتصال قطع شده است.'
@@ -846,79 +911,15 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> runSpeedTest() async {
-    if (runningSpeedTest) return;
-    final s = AppStrings(isPersian);
-    final activeSession = session;
-    if (activeSession == null) {
-      errorMessage = s.speedTestSignInRequired;
-      notifyListeners();
-      return;
-    }
-
-    runningSpeedTest = true;
-    speedTestStage = SpeedTestStage.probingLatency;
-    liveSpeedLatencyMs = null;
-    liveSpeedJitterMs = null;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      final samples = <int>[];
-      for (int i = 0; i < 4; i++) {
-        final sw = Stopwatch()..start();
-        final ok = await api.checkHealth();
-        sw.stop();
-        if (ok) {
-          samples.add(sw.elapsedMilliseconds < 1 ? 1 : sw.elapsedMilliseconds);
-        }
-        await Future.delayed(const Duration(milliseconds: 100));
-      }
-      if (samples.isEmpty) {
-        throw const ApiException(0, 'Health probe unreachable');
-      }
-
-      final avgLatency =
-          (samples.reduce((a, b) => a + b) / samples.length).round();
-      final minVal = samples.reduce((a, b) => a < b ? a : b);
-      final maxVal = samples.reduce((a, b) => a > b ? a : b);
-      final jitter = ((maxVal - minVal) / 2).round().clamp(0, 500);
-
-      liveSpeedLatencyMs = avgLatency;
-      liveSpeedJitterMs = jitter;
-      speedTestStage = SpeedTestStage.measuringDownload;
-      notifyListeners();
-
-      final download = await api.downloadSpeedFile(
-        accessToken: session?.accessToken ?? activeSession.accessToken,
-        sizeMb: 2,
-      );
-      if (download.bytes <= 0) {
-        throw const ApiException(0, 'Empty speedfile response');
-      }
-
-      lastSpeedTest = SpeedTestResult(
-        latencyMs: avgLatency,
-        jitterMs: jitter,
-        downloadMbps: double.parse(download.downloadMbps.toStringAsFixed(2)),
-        bytesDownloaded: download.bytes,
-        isMeasured: true,
-        measuredAt: DateTime.now(),
-      );
-      speedTestStage = SpeedTestStage.complete;
-    } catch (_) {
-      errorMessage = s.speedTestFailed;
-      speedTestStage = SpeedTestStage.error;
-    } finally {
-      runningSpeedTest = false;
-      notifyListeners();
-    }
-  }
-
   Future<void> startCheckout(
     SubscriptionPlan plan, {
     String? discountCode,
   }) async {
+    if (requiresVpnDisconnectForCheckout) {
+      errorMessage = AppStrings(isPersian).vpnMustBeOffForPurchase;
+      notifyListeners();
+      return;
+    }
     final activeSession = session;
     if (activeSession == null) return;
     busy = true;
@@ -1044,6 +1045,7 @@ class AppController extends ChangeNotifier {
       await nativeBridge.disconnectVpn();
       await storage.clearSession();
       vpnPhase = VpnConnectionPhase.disconnected;
+      connectedServer = null;
       connectedSince = null;
       session = null;
       entitlement = const UserEntitlement();
@@ -1083,6 +1085,7 @@ class AppController extends ChangeNotifier {
     await nativeBridge.disconnectVpn();
     await storage.clearSession();
     vpnPhase = VpnConnectionPhase.disconnected;
+    connectedServer = null;
     connectedSince = null;
     session = null;
     servers = const [];

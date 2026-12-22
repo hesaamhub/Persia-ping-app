@@ -298,21 +298,42 @@ class _Step1PrismHero extends StatelessWidget {
     ];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           // Luminous Prism Refractive Visual + Floating PersiaLogo
           SizedBox(
-            height: 250,
+            height: 300,
             width: double.infinity,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Positioned.fill(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(32),
-                    child: CustomPaint(
-                      painter: _PrismHeroPainter(isDark: isDark),
+                    borderRadius: BorderRadius.zero,
+                    child: Image.asset(
+                      'assets/images/onboarding_global_prism.jpg',
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            (isDark ? PersiaColors.darkCanvas : PersiaColors.lightCanvas)
+                                .withValues(alpha: 0.04),
+                            isDark ? PersiaColors.darkCanvas : PersiaColors.lightCanvas,
+                          ],
+                          stops: const [0.40, 0.78, 1],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -345,6 +366,10 @@ class _Step1PrismHero extends StatelessWidget {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
           const SizedBox(height: 22),
           Text(
             'PERSIA PING',
@@ -406,70 +431,13 @@ class _Step1PrismHero extends StatelessWidget {
               ],
             ),
           ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
-}
-
-class _PrismHeroPainter extends CustomPainter {
-  final bool isDark;
-  _PrismHeroPainter({required this.isDark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final bgPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: isDark
-            ? const [Color(0xFF0A1B3E), Color(0xFF10326E), Color(0xFF0B1427)]
-            : const [Color(0xFFCDE5FF), Color(0xFFE3F0FF), Color(0xFFF3F8FF)],
-      ).createShader(rect);
-    canvas.drawRect(rect, bgPaint);
-
-    // Sweeping refractive prism beams
-    final beam1 = Path()
-      ..moveTo(size.width * 0.08, size.height * 0.92)
-      ..lineTo(size.width * 0.48, size.height * 0.08)
-      ..lineTo(size.width * 0.94, size.height * 0.85)
-      ..close();
-    canvas.drawPath(
-      beam1,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            PersiaColors.skyAccent.withValues(alpha: isDark ? 0.45 : 0.34),
-            PersiaColors.primaryBlue.withValues(alpha: isDark ? 0.18 : 0.12),
-            Colors.transparent,
-          ],
-        ).createShader(rect),
-    );
-
-    // Subtle orbital arcs
-    final ringPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = (isDark ? PersiaColors.lightSky : PersiaColors.primaryBlue)
-          .withValues(alpha: isDark ? 0.25 : 0.18);
-    canvas.drawCircle(
-      Offset(size.width * 0.5, size.height * 0.46),
-      size.width * 0.28,
-      ringPaint,
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.5, size.height * 0.46),
-      size.width * 0.42,
-      ringPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PrismHeroPainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
 }
 
 class _Step2SecurityArchitecture extends StatelessWidget {

@@ -31,6 +31,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/onboarding_global_prism.jpg
+    - assets/images/login_earth_horizon.jpg
   fonts:
     - family: Vazirmatn
       fonts:
